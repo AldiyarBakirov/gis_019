@@ -395,6 +395,12 @@ path.ch{stroke:none}
             <option value="улучшение">Тип улучшения (технологическая карта)</option>
             <option value="протеин_%">Протеин в фитомассе</option>
           </optgroup>
+          <optgroup label="Микробиота">
+            <option value="бактерии_млн">Бактерии в почве</option>
+            <option value="актиномицеты_1e5">Актиномицеты в почве</option>
+            <option value="грибы_почвы_1e4">Микроскопические грибы в почве</option>
+            <option value="плесень_тыс">Плесневые грибы на травостое</option>
+          </optgroup>
           <optgroup label="Вода">
             <option value="оценка_воды">Пригодность для поения</option>
             <option value="TDS_мг_л">Минерализация (TDS)</option>
@@ -491,8 +497,12 @@ const RAMPS={
 const UNITS={'орг_вещество_%':'%','pH_почвы':'','N_легкогидр_мг100г':'мг/100 г','P_подв_мг100г':'мг/100 г','K_подв_мг100г':'мг/100 г','урож_сух_цга':'ц/га','покрытие_%':'%','протеин_%':'%','TDS_мг_л':'мг/л','мутность_NTU':'NTU'};
 const LABELS={'орг_вещество_%':'Органическое вещество','pH_почвы':'pH почвы','N_легкогидр_мг100г':'N лёгкогидролизуемый','P_подв_мг100г':'P подвижный','K_подв_мг100г':'K подвижный','урож_сух_цга':'Урожайность сухой массы','покрытие_%':'Проективное покрытие','протеин_%':'Протеин в фитомассе','TDS_мг_л':'Минерализация (TDS)','мутность_NTU':'Мутность'};
 const WATER_CAT=[['Благоприятная','#2f8a4c'],['Требует санитарного контроля','#3f9b8f'],['Ограниченно пригодная','#e2b93b'],['Высокий риск','#e07a2e'],['Критическая','#b3261e']];
+const MIC_G=['#f7fcf5','#c7e9c0','#74c476','#31a354','#006d2c'];
+Object.assign(RAMPS,{'бактерии_млн':MIC_G,'актиномицеты_1e5':MIC_G,'грибы_почвы_1e4':MIC_G,'плесень_тыс':['#fff7ec','#fdd49e','#fc8d59','#d7301f','#7f0000']});
+Object.assign(UNITS,{'бактерии_млн':'млн КОЕ/г','актиномицеты_1e5':'×10⁵ КОЕ/г','грибы_почвы_1e4':'×10⁴ КОЕ/г','плесень_тыс':'тыс. КОЕ/г'});
+Object.assign(LABELS,{'бактерии_млн':'Бактерии в почве','актиномицеты_1e5':'Актиномицеты в почве','грибы_почвы_1e4':'Грибы в почве','плесень_тыс':'Плесень на травостое'});
 const DEGR=[['I ступень','#2f8a4c'],['промежуточное I–II','#a4c24a'],['II ступень','#e0962e'],['II–III ступень','#c2412c']];
-const SOIL_K=['орг_вещество_%','pH_почвы','N_легкогидр_мг100г','P_подв_мг100г','K_подв_мг100г','урож_сух_цга','покрытие_%','протеин_%','деградация','улучшение'];
+const SOIL_K=['орг_вещество_%','pH_почвы','N_легкогидр_мг100г','P_подв_мг100г','K_подв_мг100г','урож_сух_цга','покрытие_%','протеин_%','деградация','улучшение','бактерии_млн','актиномицеты_1e5','грибы_почвы_1e4','плесень_тыс'];
 const TKCAT=[['поверхностное','#2f8a4c'],['коренное','#c2412c']];
 const TKN={'поверхностное':'Поверхностное улучшение','коренное':'Коренное улучшение (перезалужение)'};
 const WATER_K=['оценка_воды','TDS_мг_л','мутность_NTU','металлы'];
@@ -643,6 +653,22 @@ function tkBlock(key){const t=TK[key];if(!t)return '';
   ${t.коренное?`<details class="blk" open><summary>Коренное улучшение (перезалужение)</summary>${tkList(t.коренное)}${t.продуктивность_кор?`<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность_кор)}</p>`:''}</details>`:''}
   <details class="blk"${t.коренное?'':' open'}><summary>Поверхностное улучшение</summary>${tkList(t.поверхностное)}<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность)}</p></details>
   <p class="hint">Полный документ с технологическими картами – в разделе «Документы и источники».</p></div>`}
+function microBlock(key){const f=soilById[key].feature;
+  const pv=(k,t)=>{const x=(f.properties.t[t]||{})[k];return x==null?null:x};
+  if(!TRIPS.some(t=>pv('бактерии_млн',t)!=null||pv('плесень_тыс',t)!=null))return '';
+  return `<div class="blk"><h4>Микробиота</h4>${cmpTable([
+    {name:'Бактерии',unit:'млн КОЕ/г',d:2,get:t=>pv('бактерии_млн',t)},
+    {name:'Актиномицеты',unit:'×10⁵ КОЕ/г',d:2,get:t=>pv('актиномицеты_1e5',t)},
+    {name:'Микроскопические грибы',unit:'×10⁴ КОЕ/г',d:2,get:t=>pv('грибы_почвы_1e4',t)}],'Почва')}
+    <p class="hint">Микроорганизмы почвы разлагают растительные остатки и участвуют в круговороте азота и фосфора: чем их больше, тем активнее почва.</p>
+    ${cmpTable([
+    {name:'Плесневые грибы, всего',unit:'тыс. КОЕ/г',d:2,get:t=>pv('плесень_тыс',t)},
+    {name:'в т. ч. Aspergillus',unit:'тыс. КОЕ/г',d:2,get:t=>pv('aspergillus_тыс',t)},
+    {name:'в т. ч. Penicillium',unit:'тыс. КОЕ/г',d:2,get:t=>pv('penicillium_тыс',t)},
+    {name:'в т. ч. Mucor',unit:'тыс. КОЕ/г',d:2,get:t=>pv('mucor_тыс',t)},
+    {name:'в т. ч. Rhizopus',unit:'тыс. КОЕ/г',d:2,get:t=>pv('rhizopus_тыс',t)},
+    {name:'Дрожжевые грибы',unit:'тыс. КОЕ/г',d:2,get:t=>pv('дрожжи_тыс',t)}],'Травостой')}
+    <p class="hint">Плесневые грибы на траве снижают питательность корма и могут образовывать микотоксины: чем их больше, тем хуже санитарное состояние корма.</p></div>`}
 function show(kind,key){
   VIEW=[kind,key];
   const m=(kind==='soil'?soilById:waterById)[key]; if(!m) return; select(m);
@@ -672,6 +698,7 @@ function show(kind,key){
       {name:'Клетчатка нерастворимая',unit:'%',d:2,get:t=>pv('клетчатка_нераств_%',t)},
       {name:'Клетчатка растворимая',unit:'%',d:2,get:t=>pv('клетчатка_раств_%',t)},
       {name:'Сухое вещество',unit:'%',d:2,get:t=>pv('сухое_вещество_%',t)}])}</div>`:''}
+    ${microBlock(key)}
     ${tkBlock(key)}
     ${waterById[key]?`<button class="link" data-w="${esc(key)}">Проба воды на этой площадке →</button>`:''}`;
     const qk=[['урож_сух_цга',1,'ц/га сухой массы'],['протеин_%',1,'% протеина'],['покрытие_%',0,'% покрытия'],['орг_вещество_%',2,'% гумуса'],['плотность_г_см3_0_10',2,'г/см³ (0–10 см)']].filter(([k])=>has(p[k])).slice(0,3);
@@ -818,6 +845,7 @@ function showOkr(name){
   const mt=k=>t=>{const x=Mt(t).means[k];return x?tag(x.cls,x.sev):''};
   const keys=G.soil.features.filter(x=>x.properties.округ===name).map(x=>x.properties);
   const wk=G.water.features.filter(x=>x.properties.округ===name).map(x=>x.properties);
+  const avg=(k,t)=>{const v=keys.map(x=>(x.t[t]||{})[k]).filter(v=>v!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
   const thumbs=keys.map(k=>photosOf(k.ключ)[0]&&Object.assign({},photosOf(k.ключ)[0],{cap:k.тс_код+' · общий вид'})).filter(Boolean);
   const milk=G.milk.filter(s=>s.okr===name);
   const PP=okrPassport(name), PPc=PP.indexOf('<div class="blk"><h4>Пастбища и поголовье</h4>'), PPs=PPc<0?PP:PP.slice(0,PPc), PPm=PPc<0?'':PP.slice(PPc);
@@ -846,6 +874,8 @@ function showOkr(name){
     {name:'Урожайность сухой массы',unit:'ц/га',get:t=>mv('yield',t),tag:mt('yield')},
     {name:'Проективное покрытие',unit:'%',d:0,get:t=>mv('cover',t),tag:mt('cover')},
     {name:'Протеин в фитомассе',unit:'%',get:t=>mv('protein',t),tag:mt('protein')},
+    {name:'Бактерии в почве',unit:'млн КОЕ/г',d:2,get:t=>avg('бактерии_млн',t)},
+    {name:'Плесневые грибы на травостое',unit:'тыс. КОЕ/г',d:2,get:t=>avg('плесень_тыс',t)},
     {name:'Вода: пробы с E. coli',d:0,get:t=>Mt(t).n_water?Mt(t).w_ecoli:null,tag:t=>{const v=Mt(t).w_ecoli;return Mt(t).n_water?tag(v?'обнаружена':'нет',v>=2?3:v?2:0):''}},
     {name:'Вода: TDS выше 1000 мг/л',d:0,get:t=>Mt(t).n_water?Mt(t).w_salty:null,tag:t=>{const v=Mt(t).w_salty;return Mt(t).n_water?tag(v?'есть':'нет',v>=2?3:v?2:0):''}}])}
   <p class="hint">Число проб воды – из 4 в каждом выезде.</p></div>
@@ -923,6 +953,7 @@ function renderStats(){
 }
 // Таблица всех площадок: столбцы – только показатели, определённые в выбранном выезде
 const PT_S=[['humus','Гумус, %',2],['pH','pH',1],['N','N, мг/кг',0],['P','P₂O₅, мг/кг',1],['K','K₂O, мг/кг',0],['dens','Плотн. 0–10, г/см³',2],['yield','Урож. сух., ц/га',1],['cover','Покрытие, %',0],['protein','Протеин, %',1]];
+const PT_M=[['бактерии_млн','Бактерии, млн КОЕ/г',2],['плесень_тыс','Плесень травостоя, тыс. КОЕ/г',2]];
 const PT_W=[['TDS_мг_л','TDS, мг/л',0],['E_coli','E. coli',0],['колиформы','Колиформы',0]];
 (function(){const sel=$('#pt-okr');sel.innerHTML+=Object.keys(OK).sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option>${esc(n)}</option>`).join('');sel.onchange=renderTable})();
 function renderTable(){
@@ -930,17 +961,19 @@ function renderTable(){
   const sc=PT_S.filter(([k])=>Object.values(pts).some(x=>x.vals&&x.vals[k]!=null));
   const hasDeg=tripHas(G.soil.features,'деградация');
   const wc=PT_W.filter(([k])=>tripHas(G.water.features,k));
+  const mc=PT_M.filter(([k])=>tripHas(G.soil.features,k));
   const feats=G.soil.features.filter(f=>!fo||f.properties.округ===fo);
   const rows=feats.map(f=>{const p=P(f), k=p.ключ, X=pts[k]||{vals:{},sev:{}}, wf=waterById[k]&&P(waterById[k].feature);
     const cells=[[esc(p.округ),p.округ],[esc(p.тс_код),p.тс],[esc(p.нп),p.нп]];
     sc.forEach(([c,,d])=>{const v=X.vals[c],s=X.sev[c];cells.push([v==null?'–':fmt(v,d),v??'',s>=2?' s'+s:''])});
     if(hasDeg) cells.push([p.деградация?tag(p.деградация,{'I ступень':0,'промежуточное I–II':1,'II ступень':2,'II–III ступень':3}[p.деградация]):'–',p.деградация||'']);
+    mc.forEach(([c,,d])=>{const v=p[c];cells.push([v==null?'–':fmt(v,d),v??''])});
     if(Object.keys(TK).length) cells.push([TK[k]?tag(TK[k].тип,TK[k].тип==='коренное'?3:0):'–',(TK[k]||{}).тип||'']);
     if(wf){cells.push([`<button class="link" data-w="${esc(k)}" title="Открыть пробу воды">${wf.оценка_воды?tag(wf.оценка_воды,{'Благоприятная':0,'Требует санитарного контроля':1,'Ограниченно пригодная':2,'Высокий риск':3,'Критическая':3}[wf.оценка_воды]):'–'}</button>`,['Благоприятная','Требует санитарного контроля','Ограниченно пригодная','Высокий риск','Критическая'].indexOf(wf.оценка_воды),' wv']);
       wc.forEach(([c,,d])=>{const v=wf[c];cells.push([v==null?'–':fmt(v,d),v??'',c==='E_coli'&&v>0?' s3':c==='TDS_мг_л'&&v>1000?' s2':c==='колиформы'&&v>0?' s2':''])});}
     else {cells.push(['–','']);wc.forEach(()=>cells.push(['–','']));}
     return {k,cells}});
-  const head=['Округ','ТС','Село',...sc.map(x=>x[1]),...(hasDeg?['Деградация']:[]),...(Object.keys(TK).length?['Улучшение']:[]),'Вода: оценка',...wc.map(x=>x[1])];
+  const head=['Округ','ТС','Село',...sc.map(x=>x[1]),...(hasDeg?['Деградация']:[]),...mc.map(x=>x[1]),...(Object.keys(TK).length?['Улучшение']:[]),'Вода: оценка',...wc.map(x=>x[1])];
   const cur=(VIEW[0]==='soil'||VIEW[0]==='water')?VIEW[1]:null;
   $('#pttable').innerHTML=`<div class="tw ptab"><table class="dt sortable"><thead><tr>${head.map((h,i)=>`<th class="sort" data-i="${i}"${i<3||h==='Вода: оценка'?' style="text-align:left"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click${r.k===cur?' on':''}" data-pt="${esc(r.k)}">${r.cells.map(([h,v,cl],i)=>`<td class="${i<3?'txt':''}${cl||''}" data-s="${escA(v??'')}">${h}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('#pt-meta').textContent=`${TR} · ${rows.length} ${rows.length===4?'площадки':'площадок'}`;
