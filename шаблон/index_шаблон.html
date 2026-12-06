@@ -396,7 +396,7 @@ path.ch{stroke:none}
         <select id="okrfill" aria-label="Показатель для раскраски округов">
           <option value="">Без раскраски</option>
           <optgroup label="Земля и пастбища">
-            <option value="past_prov">Обеспеченность пастбищами по нормам, %</option>
+            <option value="past_prov">Кормовой баланс пастбищ, %</option>
             <option value="pasture">Площадь пастбищ, тыс. га</option>
             <option value="arable">Площадь пашни, тыс. га</option>
             <option value="wells">Скважины для водопоя, шт.</option>
@@ -491,6 +491,9 @@ const map=L.map('map',{zoomSnap:0.25,attributionControl:true,preferCanvas:false}
 map.attributionControl.setPrefix('');
 const panes=[['nbP',300],['chP',400],['okrP',410],['distP',420],['villP',440],['objP',445],['soilP',450],['waterP',460],['milkP',470]];
 const RA=G.raion, MET=RA.metals.trips, OK=RA.okr;
+// кормовой баланс пастбищ (расчёт проекта, шаг 5а) – вместо обеспеченности по нормам
+const LD=G.load||{okr:{},points:{},params:{norm:{}}};
+Object.entries(LD.okr).forEach(([n,v])=>{if(OK[n])OK[n].past_prov=Math.round(v.prov)});
 const fmt0=v=>fmt(v,0);
 panes.forEach(([n,z])=>{map.createPane(n);map.getPane(n).style.zIndex=z});
 
@@ -715,6 +718,8 @@ function tkBlock(key){const t=TK[key];if(!t)return '';
   ${t.коренное?`<details class="blk" open><summary>Коренное улучшение (перезалужение)</summary>${tkList(t.коренное)}${t.продуктивность_кор?`<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность_кор)}</p>`:''}</details>`:''}
   <details class="blk"${t.коренное?'':' open'}><summary>Поверхностное улучшение</summary>${tkList(t.поверхностное)}<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность)}</p></details>
   <p class="hint">Полный документ с технологическими картами – в разделе «Документы и источники».</p></div>`}
+function nutBlock(key){const n=((LD.points[key]||{}).nut);if(!n)return '';
+  return `<div class="blk"><h4>Питательность травы <span class="meta">расчёт по Мартовицкой</span></h4><div class="mini">${qv(n.ke,2,'к. ед. в 1 кг корма')}${qv(n.eke,2,'ЭКЕ для КРС')}${qv(n.pp,0,'г переваримого протеина в 1 кг')}${qv(n.cp,1,'% сырого протеина в СВ')}</div></div>`}
 function microBlock(key){const f=soilById[key].feature;
   const pv=(k,t)=>{const x=(f.properties.t[t]||{})[k];return x==null?null:x};
   if(!TRIPS.some(t=>pv('бактерии_млн',t)!=null||pv('плесень_тыс',t)!=null))return '';
@@ -760,6 +765,7 @@ function show(kind,key){
       {name:'Клетчатка нерастворимая',unit:'%',d:2,get:t=>pv('клетчатка_нераств_%',t)},
       {name:'Клетчатка растворимая',unit:'%',d:2,get:t=>pv('клетчатка_раств_%',t)},
       {name:'Сухое вещество',unit:'%',d:2,get:t=>pv('сухое_вещество_%',t)}])}</div>`:''}
+    ${nutBlock(key)}
     ${microBlock(key)}
     ${tkBlock(key)}
     ${waterById[key]?`<button class="link" data-w="${esc(key)}">Проба воды на этой площадке →</button>`:''}`;
@@ -843,7 +849,7 @@ function showMilk(id){
   focusCard();
 }
 const SPECIES=[['КРС','КРС'],['Коровы','в т.ч. коровы'],['МРС','МРС (овцы, козы)'],['Лошади','Лошади']];
-function provTag(p){return p==null?'':tag(`обеспеченность ${p}%`,p<80?3:p<100?2:0)}
+function provTag(p){return p==null?'':tag(`кормовой баланс ${p}%`,p<80?3:p<100?2:0)}
 function okrPassport(name){
   const o=OK[name]; if(!o) return '';
   const L=o.livestock, F=o.feed||{}, f25=F['2025']||{}, f26=F['2026']||{};
@@ -856,11 +862,12 @@ function okrPassport(name){
   <div><b>${fmt(o.arable/1000,1)}</b><span>тыс. га пашни</span></div><div><b>${fmt0(o.wells)}</b><span>скважин для водопоя</span></div>
   <div><b>${o.d_rc==null?'райцентр':fmt0(o.d_rc)+' км'}</b><span>${o.d_rc==null?'Кишкенеколь':'до райцентра'}</span></div></div></div>
   <div class="blk"><h4>Пастбища и поголовье</h4><div class="row">${provTag(prov)}</div>
-  <p class="hint" style="color:var(--ink)">Пастбищ ${fmt0(o.pasture)} га. Для поголовья округа по нормам нужно ${fmt0(o.past_need)} га${prov<100?`, то есть пастбищ не хватает на ${fmt0(o.past_need-o.pasture)} га`:''}. Если пастбища деградированы, норма выше и нужно ${fmt0(o.past_need_degr)} га.</p>
+  ${(()=>{const B=LD.okr[name];if(!B)return '';return `<p class="hint" style="color:var(--ink)">Пастбищ ${fmt0(o.pasture)} га. За пастбищный сезон (${LD.params.days} дней) они дают около <b>${fmt(B.res/1000,0)} тыс. ц</b> кормовых единиц, а скоту округа нужно <b>${fmt(B.need/1000,0)} тыс. ц</b>. ${B.bal>=0?`Корма хватает, запас – примерно ${fmt0(B.bal_ha)} га пастбищ.`:`Корма не хватает – недостаёт примерно ${fmt0(-B.bal_ha)} га пастбищ.`}</p>
+  <div class="mini"><div><b>${fmt(B.ha_krs,1)} га</b><span>нужно на 1 голову КРС или лошадь</span></div><div><b>${fmt(B.ha_mrs,1)} га</b><span>нужно на 1 овцу или козу</span></div>${B.prov_after!=null?`<div><b>${fmt0(B.prov)} → ${fmt0(B.prov_after)}%</b><span>баланс после улучшения пастбищ</span></div>`:''}</div>`})()}
   <table class="kv"><thead><tr><th>Вид</th><th style="text-align:right">ЛПХ</th><th style="text-align:right">КФХ</th><th style="text-align:right">ТОО</th><th style="text-align:right">Всего</th></tr></thead><tbody>
   ${SPECIES.map(([k,n])=>`<tr><td>${n}</td><td class="v">${fmt0(L[k]['население'])}</td><td class="v">${fmt0(L[k]['КФХ, ИП'])}</td><td class="v">${fmt0(L[k]['юрлица'])}</td><td class="v"><b>${fmt0(L[k]['всего'])}</b></td></tr>`).join('')}
   </tbody></table>
-  <p class="hint">ЛПХ – личные хозяйства населения, КФХ – крестьянские хозяйства и ИП, ТОО – юридические лица. Ещё свиней ${fmt0(L['Свиньи'])}, птицы ${fmt0(L['Птица'])}. Поголовье на 01.01.2026. Нормы, га на голову: КРС ${fmt(N['КРС'][0])}, МРС ${fmt(N['МРС'][0])}, лошадь ${fmt(N['Лошади'][0])} (${esc(RA.norms.pasture_src)}).</p></div>
+  <p class="hint">ЛПХ – личные хозяйства населения, КФХ – крестьянские хозяйства и ИП, ТОО – юридические лица. Ещё свиней ${fmt0(L['Свиньи'])}, птицы ${fmt0(L['Птица'])}. Поголовье на 01.01.2026. Кормовой баланс и площадь на 1 голову – расчёт проекта по урожайности пастбищ (см. «Документы и источники»).</p></div>
   <div class="blk"><h4>Заготовка кормов, т</h4><table class="kv cmp"><thead><tr><th>Корм</th><th class="tc">2025</th><th class="tc cur">2026</th></tr></thead><tbody>
   ${['Сено, т','Сенаж, т','Силос, т','Зернофураж, т'].map(k=>`<tr><td>${k.replace(', т','')}</td><td class="v">${fmt0(f25[k])}</td><td class="v cur">${fmt0(f26[k])}${arrow(f25[k],f26[k])}</td></tr>`).join('')}
   ${f26['Площадь кормовых культур, тыс. га']!=null?`<tr><td>Кормовые культуры<span class="u">, тыс. га</span></td><td class="v">${fmt(f25['Площадь кормовых культур, тыс. га'])}</td><td class="v cur">${fmt(f26['Площадь кормовых культур, тыс. га'])}</td></tr>`:''}
@@ -1123,7 +1130,7 @@ $('#l-obj').onchange=e=>e.target.checked?objL.addTo(map):map.removeLayer(objL);
 const chL=L.geoJSON(G.okr,{pane:'chP',interactive:false,style:()=>({className:'ch',stroke:false,fillOpacity:0,fillColor:'#000'})}).addTo(map);
 const SEQ=['#e9f1ec','#bfdbd1','#8cbdb2','#579a93','#2a716f','#0f4a4b'];
 const OKF={
-  past_prov:{l:'Обеспеченность пастбищами',u:'%',d:0,v:o=>o.past_prov,div:true},
+  past_prov:{l:'Кормовой баланс пастбищ',u:'%',d:0,v:o=>o.past_prov,div:true},
   pasture:{l:'Пастбища',u:'тыс. га',d:1,v:o=>o.pasture/1000},
   arable:{l:'Пашня',u:'тыс. га',d:1,v:o=>o.arable/1000},
   wells:{l:'Скважины',u:'шт.',d:0,v:o=>o.wells},
@@ -1144,7 +1151,7 @@ function okrFill(){
   let col, legend;
   if(F.div){col=v=>{const c=PROV.find(p=>v>=p[0]&&v<p[1]);return cssv(c[3])};
     legend=PROV.map(p=>`<div class="it"><span class="sw" style="background:${cssv(p[3])};border-radius:3px"></span>${p[2]}<span class="cnt">${vals.filter(v=>v>=p[0]&&v<p[1]).length}</span></div>`).join('')
-      +`<p class="hint">Площадь пастбищ округа к площади, нужной его поголовью по нормам (приказ МСХ РК № 3-3/332). Ниже 100% – пастбищ не хватает.</p>`;}
+      +`<p class="hint">Сколько корма дают пастбища округа за сезон к потребности его поголовья (расчёт проекта в кормовых единицах). Ниже 100% – корма не хватает.</p>`;}
   else{const br=quint(vals);const cls=v=>{let i=0;while(i<br.length&&v>br[i])i++;return i};
     const pal=SEQ.slice(SEQ.length-br.length-1);
     col=v=>pal[cls(v)];
@@ -1152,7 +1159,7 @@ function okrFill(){
     legend=pal.map((c,i)=>{const a=i===0?edges[0]:br[i-1],b=i<br.length?br[i]:Math.max(...vals.filter(x=>x!=null));return `<div class="it"><span class="sw" style="background:${c};border-radius:3px"></span>${i===0?fmt(a,F.d):'>'+fmt(a,F.d)} – ${fmt(b,F.d)} ${F.u}<span class="cnt">${vals.filter(v=>v!=null&&cls(v)===i).length}</span></div>`}).join('')
       +(vals.some(v=>v==null)?`<div class="it"><span class="sw" style="background:#9aa39d;opacity:.35;border-radius:3px"></span>нет данных<span class="cnt">${vals.filter(v=>v==null).length}</span></div>`:'');}
   chL.eachLayer(l=>{const v=F.v(OK[l.feature.properties.округ]);l.setStyle(v==null?{fillColor:'#9aa39d',fillOpacity:.25}:{fillColor:col(v),fillOpacity:.62})});
-  lg.innerHTML=legend+`<p class="hint">Источник: ответ акимата Уалихановского района. Нажмите на округ – откроется его паспорт.</p>`;
+  lg.innerHTML=legend+`<p class="hint">${F.div?'Расчёт проекта: урожайность пастбищ – обследование 2026, поголовье и площадь пастбищ – акимат.':'Источник: ответ акимата Уалихановского района.'} Нажмите на округ – откроется его паспорт.</p>`;
 }
 $('#okrfill').onchange=okrFill;
 // подпись округа: значение раскраски во всплывающей подсказке
@@ -1253,8 +1260,8 @@ PAGE.raion=()=>{
   ${kpi(fmt(fact('Пастбища')/1000,0)+' тыс. га','пастбища','улучшенных '+fmt(fact('в т.ч. пастбища улучшенные')/1000,1)+' тыс. га')}${kpi(fmt(fact('Пашня')/1000,0)+' тыс. га','пашня')}
   ${kpi(fmt(fact('Свободные земли с/х назначения')/1000,0)+' тыс. га','свободные земли с/х назначения','пастбищ '+fmt(fact('Свободные земли: пастбища')/1000,1)+' · пашни '+fmt(fact('Свободные земли: пашня')/1000,1)+' тыс. га')}
   ${kpi(fmt0(okrSum(o=>o.pop)),'жителей в 24 сёлах','на 01.10.2026')}${kpi(fmt0(fact('Действующие скважины для водопоя')),'скважин для водопоя','только в 5 округах из 11')}</div>
-  ${card('Сводная таблица по округам',sortTable(['Округ','Жителей','Площадь, тыс. га','Пашня, тыс. га','Пастбища, тыс. га','КРС','МРС','Лошади','Пастбища по нормам, %','Скважины','До райцентра, км'],rows)
-    +`<p class="src">Нажмите на заголовок столбца, чтобы отсортировать, на строку – чтобы открыть округ на карте. «Пастбища по нормам» – площадь пастбищ к площади, нужной поголовью округа (приказ МСХ РК № 3-3/332); ниже 100% – пастбищ не хватает.</p>`)}
+  ${card('Сводная таблица по округам',sortTable(['Округ','Жителей','Площадь, тыс. га','Пашня, тыс. га','Пастбища, тыс. га','КРС','МРС','Лошади','Кормовой баланс, %','Скважины','До райцентра, км'],rows)
+    +`<p class="src">Нажмите на заголовок столбца, чтобы отсортировать, на строку – чтобы открыть округ на карте. «Кормовой баланс» – корм, который дают пастбища округа за сезон, к потребности его поголовья (расчёт проекта); ниже 100% – корма не хватает.</p>`)}
   <div class="grid2">
   ${card('Земля по округам',hbars(land,[{name:'Пашня',color:S1},{name:'Пастбища',color:S3}],{unit:'тыс. га',d:1})+`<p class="src">${SRC_AK}</p>`,'тыс. га')}
   ${card('Правовой статус земель',hbars([{label:'Аренда и временное пользование',vals:[fact('Аренда и временное землепользование')]},{label:'Государственный земельный запас',vals:[fact('Государственный земельный запас')]},{label:'Частная собственность',vals:[fact('Частная собственность')]}],[{name:'Площадь',color:S1}],{unit:'га'})
@@ -1286,7 +1293,7 @@ PAGE.zhivotnovodstvo=()=>{
   const farms=RA.farms;
   const okrs=[...new Set(farms.map(f=>f['Сельский округ']))].sort();
   const need=okrSum(o=>o.past_need), have=okrSum(o=>o.pasture);
-  return `<h2>Животноводство и корма</h2><p class="lead">Поголовье на 1 января 2026 года, заготовка кормов и посевы за 2025–2026 годы по данным акимата. Обеспеченность пастбищами <b>рассчитана проектом</b> по государственным нормам нагрузки.</p>
+  return `<h2>Животноводство и корма</h2><p class="lead">Поголовье на 1 января 2026 года, заготовка кормов и посевы за 2025–2026 годы по данным акимата. Кормовой баланс пастбищ <b>рассчитан проектом</b> по урожайности пастбищ в кормовых единицах.</p>
   <div class="kpis">${kpi(fmt0(tot('КРС')),'голов КРС','в т.ч. коров '+fmt0(tot('Коровы')))}${kpi(fmt0(tot('МРС')),'голов МРС','овцы и козы')}${kpi(fmt0(tot('Лошади')),'лошадей')}
   ${kpi(fmt0(okrSum(o=>o.livestock['Свиньи'])),'свиней')}${kpi(fmt0(okrSum(o=>o.livestock['Птица'])),'птицы','куры, утки, гуси')}${kpi('25–30 тыс. т','молока в год','удой '+fmt0(fact('Средний удой на корову (ЛПХ и КХ)'))+' кг на корову')}</div>
   <div class="grid2">
@@ -1294,9 +1301,9 @@ PAGE.zhivotnovodstvo=()=>{
   ${card('Кому принадлежит скот',stack100([['КРС','КРС'],['Коровы','Коровы'],['МРС','МРС'],['Лошади','Лошади']].map(([k,l])=>({label:l,vals:['население','КФХ, ИП','юрлица'].map(c=>cat(k,c))})),[{name:'Личные хозяйства населения',color:S1},{name:'Крестьянские хозяйства, ИП',color:S2},{name:'Юридические лица',color:S3}])
     +`<p class="take">${(()=>{const C=[['население','у населения'],['КФХ, ИП','в крестьянских хозяйствах'],['юрлица','у юридических лиц']];const top=k=>C.map(([c,n])=>[n,cat(k,c)/tot(k)*100]).sort((a,b)=>b[1]-a[1])[0];return ['КРС','МРС','Лошади'].map(k=>{const [n,v]=top(k);return `${k==='Лошади'?'лошадей':k} больше всего ${n} (${fmt(v,0)}%)`}).join(', ').replace(/^./,c=>c.toUpperCase())+'.'})()} Коровы поделены почти поровну между населением и крестьянскими хозяйствами.</p><p class="src">${SRC_AK}</p>`)}
   </div>
-  ${card('Хватает ли пастбищ: обеспеченность по нормам нагрузки',hbars(prov,[{name:'Обеспеченность',color:S1}],{unit:'%',ref:100,colorOf:v=>provCol(v),valText:r=>fmt0(r.vals[0])+'%'})
-    +`<p class="take">${short.length?`Пастбищ не хватает в ${short.length===1?'одном округе':short.length+' округах'}: ${short.map(r=>`${r.label} (${fmt0(r.vals[0])}%)`).join(', ')}. `:''}В целом по округам пастбищ ${fmt(have/1000,0)} тыс. га при потребности ${fmt(need/1000,0)} тыс. га, но запас сосредоточен в отдалённых Коктерекском, Кайратском и Карасуском округах.</p>
-    <p class="src">Расчёт проекта: потребность = КРС × ${fmt(RA.norms.pasture['КРС'][0])} га + МРС × ${fmt(RA.norms.pasture['МРС'][0])} га + лошади × ${fmt(RA.norms.pasture['Лошади'][0])} га (${esc(RA.norms.pasture_src)}, пастбищный период 160–180 дней). Площадь пастбищ и поголовье – из ответа акимата. Пунктир – 100%.</p>`,'пастбища округа к потребности, %')}
+  ${card('Хватает ли корма на пастбищах: кормовой баланс',hbars(prov,[{name:'Кормовой баланс',color:S1}],{unit:'%',ref:100,colorOf:v=>provCol(v),valText:r=>fmt0(r.vals[0])+'%'})
+    +`<p class="take">${short.length?`Пастбищ не хватает в ${short.length===1?'одном округе':short.length+' округах'}: ${short.map(r=>`${r.label} (${fmt0(r.vals[0])}%)`).join(', ')}. `:''}В целом по району пастбища дают ${fmt(sum(Object.values(LD.okr).map(v=>v.res))/1000,0)} тыс. ц кормовых единиц при потребности ${fmt(sum(Object.values(LD.okr).map(v=>v.need))/1000,0)} тыс. ц, но запас сосредоточен в отдалённых Карасуском, Коктерекском и Кайратском округах. Как это изменится после улучшения пастбищ – на вкладке «План улучшения пастбищ».</p>
+    <p class="src">Расчёт проекта в кормовых единицах: корм пастбищ = площадь × ${fmt(LD.params.share*100,0)}% (пастбищеоборот) × урожайность сухой массы × кормовые единицы в 1 кг травы × ${fmt(LD.params.use*100,0)}% (сколько скот съедает); потребность = ${LD.params.days} дней × (КРС и лошади по ${fmt(LD.params.norm['КРС']*100,0)} к. ед. в сутки, МРС по ${fmt(LD.params.norm['МРС']*100,1)}). Урожайность – 1-й выезд, среднее по 4 точкам округа; площадь на 1 голову – по 2-му выезду. Поголовье и площадь пастбищ – из ответа акимата. Пунктир – 100%.</p>`,'корм к потребности, %')}
   <div class="grid2">
   ${card('Заготовка кормов по району',colChart(FK.map(k=>k.replace(', т','')),[{name:'2025',color:S1L,values:FK.map(k=>ft(2025,k)/1000)},{name:'2026',color:S1,values:FK.map(k=>ft(2026,k)/1000)}],{unit:'тыс. т',d:1,ad:0,h:200})
     +`<p class="take">В 2026 году сена заготовлено ${fmt(ft(2026,'Сено, т')/1000,1)} тыс. т (${ft(2026,'Сено, т')>ft(2025,'Сено, т')?'+':''}${fmt((ft(2026,'Сено, т')/ft(2025,'Сено, т')-1)*100,0)}% к 2025), сенажа ${fmt(ft(2026,'Сенаж, т')/1000,1)}, силоса ${fmt(ft(2026,'Силос, т')/1000,1)} тыс. т. Площадь кормовых культур при этом сократилась с ${fmt(sum(RA.feed.filter(r=>r['Год']===2025).map(r=>r['Площадь кормовых культур, тыс. га'])),1)} до ${fmt(sum(RA.feed.filter(r=>r['Год']===2026).map(r=>r['Площадь кормовых культур, тыс. га'])),1)} тыс. га.</p><p class="src">${SRC_AK}</p>`,'тыс. т')}
@@ -1466,6 +1473,11 @@ PAGE.uluchshenie=()=>{
     <div id="ul-list"></div></div>
   ${card('Урожай по округам: сейчас и после улучшения',hbars(okrs.map(o=>{const a=pts.filter(p=>p.округ===o);return {label:o,go:'okr:'+o,vals:[avg(a.map(ulNow)),avg(a.map(ulExp))]}}),[{name:'Сейчас',color:S1L},{name:'После улучшения',color:S3}],{unit:'ц/га',d:1})
     +`<p class="src">Сухая масса, среднее по 4 участкам округа. «Сейчас» – последний выезд, «после улучшения» – среднее на 2–3-й год по технологическим картам; в первый год травы в основном растят корни.</p>`)}
+  ${(()=>{const R=OKN.map(n=>[n,LD.okr[n]]).filter(x=>x[1]&&x[1].prov_after!=null).sort((a,b)=>a[1].prov-b[1].prov);if(!R.length)return '';
+    const t=v=>tag(fmt0(v)+'%',v<50?3:v<100?2:0), d0=R.filter(x=>x[1].prov<100).map(x=>x[0]), d1=R.filter(x=>x[1].prov_after<100).map(x=>x[0]);
+    return card('Хватит ли корма после улучшения пастбищ',`<div class="tw"><table class="dt"><thead><tr><th style="text-align:left">Округ</th><th>Сейчас</th><th>После улучшения</th></tr></thead><tbody>${R.map(([n,v])=>`<tr class="click" data-go="okr:${esc(n)}"><td class="txt">${esc(n)}</td><td>${t(v.prov)}</td><td>${t(v.prov_after)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="take">Сейчас корма с пастбищ не хватает в ${d0.length} округах: ${d0.join(', ')}. ${d1.length?`После улучшения дефицит остаётся только ${d1.length===1?'в '+d1[0].replace(/ий$/,'ом'):'в '+d1.join(', ')} – там нужно снижать нагрузку или заготавливать корма.`:'После улучшения корма хватает во всех округах.'}</p>
+      <p class="src">Кормовой баланс – корм, который дают пастбища округа за сезон, к потребности его поголовья, %. «После улучшения» – по ожидаемой урожайности рекомендованного варианта (подсев или перезалужение) на 2–3-й год.</p>`)})()}
   <p class="hint">Технологические карты составлены специалистами проекта 019 по данным обследования 2026 г.${doc?` <a href="${doc.file}" download>Скачать полный документ</a>.`:''}</p>`;
 };
 const uch=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'участок':a>=2&&a<=4&&(b<10||b>=20)?'участка':'участков'};
@@ -1503,7 +1515,7 @@ PAGE.istochniki=()=>{
   ${groups.map(g=>card(esc(g),`<div class="doclist">${RA.docs.filter(d=>d.group===g).map(d=>`<a class="doc" href="${d.file}" download><span class="x">${esc(d.ext)}</span><span class="t">${esc(d.title)}</span><span class="s">${fmt0(d.kb)} КБ</span></a>`).join('')}</div>`)).join('')}
   ${card('Методы и нормативы',`<dl class="facts" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)">
     <dt>Полевые данные</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">Проект 019, СКУ им. М. Козыбаева: выезды 6–12 августа и 12–22 сентября 2026 г., 44 площадки почвы и травостоя, 44 точки воды, пробы молока; протокол испытаний № 212.</dd>
-    <dt>Нагрузка на пастбища</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">${esc(RA.norms.pasture_src)}: КРС ${fmt(RA.norms.pasture['КРС'][0])}, МРС ${fmt(RA.norms.pasture['МРС'][0])}, лошади ${fmt(RA.norms.pasture['Лошади'][0])} га на голову (для деградированных пастбищ – ${fmt(RA.norms.pasture['КРС'][1])}, ${fmt(RA.norms.pasture['МРС'][1])} и ${fmt(RA.norms.pasture['Лошади'][1])}).</dd>
+    <dt>Нагрузка на пастбища</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">Расчёт проекта в кормовых единицах: корм пастбищ = площадь × ${fmt(LD.params.share*100,0)}% (пастбищеоборот) × урожайность сухой массы × кормовые единицы в 1 кг травы × ${fmt(LD.params.use*100,0)}% (сколько скот съедает); потребность = ${LD.params.days} дней × (КРС и лошади по ${fmt(LD.params.norm['КРС']*100,0)} к. ед. в сутки, МРС по ${fmt(LD.params.norm['МРС']*100,1)}). Урожайность – 1-й выезд, среднее по 4 точкам округа; площадь на 1 голову – по 2-му выезду. Поголовье и площадь пастбищ – из ответа акимата. Питательность травы – по Мартовицкой.</dd>
     <dt>Металлы в воде</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">${esc(RA.metals.src)}. 1 ppm = 1 мг/л.</dd>
     <dt>Молоко</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">ТР ТС 033/2013, СТ РК 1760-2019.</dd>
     <dt>Агрохимия почвы</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">Группировки по обеспеченности; P₂O₅ и K₂O – по Мачигину для карбонатных почв.</dd>
