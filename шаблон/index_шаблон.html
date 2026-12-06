@@ -314,6 +314,37 @@ path.ch{stroke:none}
 .mini span{font-size:11px;color:var(--muted)}
 .hd2{font-family:var(--f-display);font-weight:500;font-size:14px;margin:6px 0 0;padding-top:12px;border-top:2px solid var(--line)}
 @media (max-width:980px){.grid2{grid-template-columns:minmax(0,1fr)}.mods,.breeds{grid-template-columns:1fr}}
+/* Вкладка «План улучшения пастбищ» */
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.way{border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:10px;background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.way.bad{border-top-color:var(--bad)}
+.way h3{margin:0;font-family:var(--f-display);font-weight:500;font-size:15.5px}
+.way .when{margin:0;font-size:13.5px}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.flow>div{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.flow b{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.wres{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.wres b{font-family:var(--f-mono);font-size:20px;color:var(--ink);font-weight:500}
+.useg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.useg button{all:unset;cursor:pointer;padding:5px 11px;font-size:13px}
+.useg button.on{background:var(--accent);color:var(--accent-ink)}
+.cal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 6px}
+.cal>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.cal h4{margin:0;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.cal .ci{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px dashed var(--line);font-size:13px}
+.cal .ci:first-of-type{margin-top:6px}
+.cal .ci span{font-family:var(--f-mono);color:var(--muted);white-space:nowrap}
+.ulr{border-top:1px solid var(--line);padding:9px 0}
+.ulh{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.ulh .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.ulh .nm{font-weight:600;min-width:190px}
+.ulh .sp{flex:1}
+.ylb{display:flex;flex-direction:column;gap:3px;width:110px}
+.ylb i{display:block;height:5px;border-radius:3px;background:var(--s1l)}
+.ylb i.e{background:var(--s3)}
+.yl{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.ulp{padding:10px 0 4px}
+@media (max-width:820px){.ways,.cal,.flow{grid-template-columns:minmax(0,1fr)}.ulh .nm{min-width:0}}
 @media (max-width:820px){.app{height:auto}.page{overflow:visible}.wrap{padding:16px 16px 48px}.hb-r{grid-template-columns:minmax(80px,110px) minmax(0,1fr) auto}.mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
@@ -327,6 +358,7 @@ path.ch{stroke:none}
       <a href="#zhivotnovodstvo">Животноводство и корма</a>
       <a href="#klimat">Климат и пастбища</a>
       <a href="#naselenie">Население</a>
+      <a href="#uluchshenie">План улучшения пастбищ</a>
       /*ПЛАН*/<a href="#plan">План развития</a>/*КОНЕЦ_ПЛАНА*/
       <a href="#istochniki">Документы и источники</a>
     </nav>
@@ -335,6 +367,7 @@ path.ch{stroke:none}
   <section class="page" id="pg-zhivotnovodstvo" hidden></section>
   <section class="page" id="pg-klimat" hidden></section>
   <section class="page" id="pg-naselenie" hidden></section>
+  <section class="page" id="pg-uluchshenie" hidden></section>
   /*ПЛАН*/<section class="page" id="pg-plan" hidden></section>/*КОНЕЦ_ПЛАНА*/
   <section class="page" id="pg-istochniki" hidden></section>
   <div class="page" id="pg-map">
@@ -1405,6 +1438,65 @@ PAGE.plan=()=>{
 };
 /*КОНЕЦ_ПЛАНА*/
 
+PAGE.uluchshenie=()=>{
+  const pts=ulPts(), avg=a=>{a=a.filter(v=>v!=null);return a.length?sum(a)/a.length:null};
+  const P=pts.filter(p=>TK[p.ключ].тип==='поверхностное'), K=pts.filter(p=>TK[p.ключ].тип==='коренное');
+  const okrs=[...new Set(pts.map(p=>p.округ))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const doc=RA.docs.find(d=>d.file.includes('tehnologicheskie'));
+  const way=(cls,title,when,flow,arr,btn)=>`<div class="way ${cls}"><h3>${title}</h3><p class="when">${when}</p>
+    <div class="flow">${flow.map(([h,t])=>`<div><b>${h}</b>${t}</div>`).join('')}</div>
+    <div class="wres">Урожай на этих участках: <b>${fmt(avg(arr.map(ulNow)),1)} → ${fmt(avg(arr.map(ulExp)),1)}</b> ц/га</div>
+    <div><button class="link" data-ut="${btn}">Показать ${arr.length} ${uch(arr.length)} ↓</button></div></div>`;
+  return `<h2>План улучшения пастбищ</h2>
+  <p class="lead">Для каждого из 44 обследованных участков составлена технологическая карта: что сделать, когда и с какими нормами, чтобы восстановить травостой и поднять урожай. Выберите свой округ и участок – план работ откроется по этапам.</p>
+  <div class="kpis">${kpi(pts.length,'обследованных участков',okrs.length+' сельских округов')}${kpi(P.length,'участков – подсев','травостой сохранился')}${kpi(K.length,'участков – перезалужение','пастбище сильно выбито')}${kpi(fmt(avg(pts.map(ulNow)),1)+' → '+fmt(avg(pts.map(ulExp)),1),'ц/га – средний урожай','сейчас → после улучшения')}</div>
+  <div class="ways">
+  ${way('ok','Подсев – подлечить пастбище','<b>Когда:</b> травостой сохранился, дернина живая. Землю не распахивают, а помогают траве восстановиться.',
+    [['Осень','щелевание и рыхление дернины'],['Весна или июль','подкормка и подсев трав прямо в дернину'],['Дальше','пастбищеоборот, без перегрузки']],P,'поверхностное')}
+  ${way('bad','Перезалужение – засеять заново','<b>Когда:</b> пастбище сильно выбито – трава редкая, ценных видов мало, урожай низкий. Старый травостой заменяют новой травосмесью.',
+    [['Осень','вспашка или щелевание с дискованием'],['Весна или июль','культивация и посев новой травосмеси'],['2-й год','подкормка, полный урожай – на 2–3-й год']],K,'коренное')}
+  </div>
+  <div class="cardp" id="ul-box"><div class="row" style="justify-content:space-between;gap:10px 16px">
+    <h3>Найдите свой участок</h3>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><label class="fsel">Округ <select id="ul-okr" aria-label="Округ"><option value="">Все округа</option>${okrs.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>
+    <div class="useg" id="ul-type"><button data-ut="" class="on">Все</button><button data-ut="поверхностное">Подсев</button><button data-ut="коренное">Перезалужение</button></div></div></div>
+    <p class="hint" style="margin:6px 0 0">Календарь работ для выбранных участков – сколько участков на каждом этапе:</p>
+    <div id="ul-cal"></div>
+    <div class="row" style="gap:14px;font-size:12px;color:var(--muted)"><span><i style="display:inline-block;width:14px;height:5px;border-radius:3px;background:var(--s1l);margin-right:5px"></i>урожай сейчас</span><span><i style="display:inline-block;width:14px;height:5px;border-radius:3px;background:var(--s3);margin-right:5px"></i>после улучшения</span></div>
+    <div id="ul-list"></div></div>
+  ${card('Урожай по округам: сейчас и после улучшения',hbars(okrs.map(o=>{const a=pts.filter(p=>p.округ===o);return {label:o,go:'okr:'+o,vals:[avg(a.map(ulNow)),avg(a.map(ulExp))]}}),[{name:'Сейчас',color:S1L},{name:'После улучшения',color:S3}],{unit:'ц/га',d:1})
+    +`<p class="src">Сухая масса, среднее по 4 участкам округа. «Сейчас» – последний выезд, «после улучшения» – среднее на 2–3-й год по технологическим картам; в первый год травы в основном растят корни.</p>`)}
+  <p class="hint">Технологические карты составлены специалистами проекта 019 по данным обследования 2026 г.${doc?` <a href="${doc.file}" download>Скачать полный документ</a>.`:''}</p>`;
+};
+const uch=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'участок':a>=2&&a<=4&&(b<10||b>=20)?'участка':'участков'};
+function ulPts(){return G.soil.features.map(f=>f.properties).filter(p=>TK[p.ключ]).sort((a,b)=>a.округ.localeCompare(b.округ,'ru')||a.тс-b.тс)}
+function ulNow(p){return TRIPS.map(tr=>(p.t[tr]||{}).урож_сух_цга).filter(v=>v!=null).pop()}
+function ulExp(p){const t=TK[p.ключ];return t.тип==='коренное'?t.урож_ожид_кор_цга:t.урож_ожид_цга}
+function ulCal(sel){if(!sel.length)return '<p class="hint">Нет участков по выбранным условиям.</p>';
+  const st=(p,i)=>((TKP[p.ключ]||[])[i]||{do:[]}).do.join(' '), ty=p=>TK[p.ключ].тип;
+  const C=[['Осень','после окончания пастьбы',[['Щелевание и рыхление дернины',p=>ty(p)==='поверхностное'],['Вспашка с оборотом пласта',p=>st(p,0).includes('Вспашка с')],['Щелевание и дискование без вспашки',p=>st(p,0).includes('Вспашку не проводить')],['Суперфосфат',p=>st(p,0).includes('Суперфосфат')],['Калий хлористый',p=>st(p,0).includes('Калий')]]],
+    ['Весна или июль','конец апреля – начало мая или июль',[['Селитра ранней весной',p=>ty(p)==='поверхностное'],['Подсев трав в дернину',p=>ty(p)==='поверхностное'],['Боронование, культивация, посев новой травосмеси',p=>ty(p)==='коренное'],['Удобрения в рядки при посеве',p=>true]]],
+    ['Дальше','каждый сезон',[['Подкормка селитрой ранней весной (со 2-го года)',p=>ty(p)==='коренное'],['Пастбищеоборот, не перегружать пастбище',p=>ty(p)==='поверхностное']]]];
+  return `<div class="cal">${C.map(([h,s,it],i)=>`<div><h4><span class="stn">${i+1}</span>${h}</h4><div class="stw">${s}</div>${it.map(([l,f])=>[l,sel.filter(f).length]).filter(x=>x[1]).map(([l,c])=>`<div class="ci">${l}<span>${c} ${uch(c)}</span></div>`).join('')}</div>`).join('')}</div>`}
+function ulList(sel,open){const mx=Math.max(1,...sel.map(p=>Math.max(ulNow(p)||0,ulExp(p)||0)));
+  return sel.map(p=>{const t=TK[p.ключ],k=p.ключ,nw=ulNow(p),ex=ulExp(p),bad=t.тип==='коренное';
+    return `<div class="ulr"><div class="ulh"><span class="dot" style="background:${bad?'var(--bad)':'var(--ok)'}"></span><span class="nm">${esc(p.округ)} · ${esc(p.тс_код)}</span>
+      <span class="chip ${bad?'c-bad':'c-ok'}">${TKF[t.тип]}</span>
+      <span class="ylb" title="Урожай сейчас и после улучшения"><i style="width:${(nw||0)/mx*100}%"></i><i class="e" style="width:${(ex||0)/mx*100}%"></i></span>
+      <span class="yl">${nw!=null?fmt(nw,1):'–'} → ${ex!=null?fmt(ex,1):'–'} ц/га</span><span class="sp"></span>
+      <button class="link" data-ur="${esc(k)}">${open===k?'Скрыть план ▴':'План работ ▾'}</button><button class="link" data-go="pt:${esc(k)}">На карте →</button></div>
+      ${open===k?`<div class="ulp">${planBlock(k)}</div>`:''}</div>`}).join('')}
+function bindUl(el){let ty='',open=null;const pts=ulPts();
+  const draw=()=>{const o=el.querySelector('#ul-okr').value, sel=pts.filter(p=>(!o||p.округ===o)&&(!ty||TK[p.ключ].тип===ty));
+    if(open&&!sel.some(p=>p.ключ===open))open=null;
+    el.querySelector('#ul-cal').innerHTML=ulCal(sel); el.querySelector('#ul-list').innerHTML=ulList(sel,open)};
+  el.querySelector('#ul-okr').onchange=draw;
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.ut!==undefined){ty=b.dataset.ut;el.querySelectorAll('#ul-type button').forEach(x=>x.classList.toggle('on',x.dataset.ut===ty));draw();
+      if(b.closest('.way'))el.querySelector('#ul-box').scrollIntoView({behavior:'smooth',block:'start'})}
+    if(b.dataset.ur){open=open===b.dataset.ur?null:b.dataset.ur;draw()}});
+  draw()}
+
 PAGE.istochniki=()=>{
   const groups=[...new Set(RA.docs.map(d=>d.group))];
   return `<h2>Документы и источники</h2><p class="lead">Все исходные документы, из которых собран сайт, можно скачать. Цифры перенесены без изменений, кроме явных опечаток – они перечислены в листе «замечания» файла с данными района.</p>
@@ -1420,9 +1512,10 @@ PAGE.istochniki=()=>{
 };
 
 // ---- маршрутизация вкладок ----
-const PAGES=['map','raion','zhivotnovodstvo','klimat','naselenie',/*ПЛАН*/'plan',/*КОНЕЦ_ПЛАНА*/'istochniki'], built={};
+const PAGES=['map','raion','zhivotnovodstvo','klimat','naselenie','uluchshenie',/*ПЛАН*/'plan',/*КОНЕЦ_ПЛАНА*/'istochniki'], built={};
 function bindPage(h,el){
   bindSort(el);
+  if(h==='uluchshenie') bindUl(el);
   const fo=el.querySelector('#farm-okr'); if(fo) fo.onchange=()=>el.querySelectorAll('tr[data-okr]').forEach(r=>r.hidden=fo.value&&r.dataset.okr!==fo.value);
 }
 function route(){
@@ -1439,7 +1532,7 @@ addEventListener('hashchange',route);
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'); if(!g) return;
   const [t,n]=g.dataset.go.split(/:(.*)/);
   if(location.hash!=='#map'){location.hash='#map';}
-  setTimeout(()=>{route(); if(t==='okr'){showOkr(n);map.fitBounds(okrLayers[n].getBounds(),{padding:[20,20]})} else {showVil(n); const m=vilById[n]; if(m) map.setView(m.getLatLng(),Math.max(map.getZoom(),9))}},0);});
+  setTimeout(()=>{route(); if(t==='okr'){showOkr(n);map.fitBounds(okrLayers[n].getBounds(),{padding:[20,20]})} else if(t==='pt'){show('soil',n);const m=soilById[n];if(m)map.setView(m.getLatLng(),Math.max(map.getZoom(),9))} else {showVil(n); const m=vilById[n]; if(m) map.setView(m.getLatLng(),Math.max(map.getZoom(),9))}},0);});
 
 setTrip(TR);
 route();
