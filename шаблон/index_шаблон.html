@@ -98,6 +98,7 @@ table.kv td.n{color:var(--muted);font-size:12px;text-align:right;padding-left:10
 table.kv .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;background:currentColor;vertical-align:1px}
 .blk{display:flex;flex-direction:column;gap:6px}
 .blk h4{margin:0;font-size:13px;font-weight:600}
+.tk p{margin:0 0 4px} .tk details p{font-size:13px}
 .species{font-size:13px}
 .species b{font-weight:600}
 .bars{display:flex;flex-direction:column;gap:6px}
@@ -391,6 +392,7 @@ path.ch{stroke:none}
             <option value="урож_сух_цга">Урожайность сухой массы</option>
             <option value="покрытие_%">Проективное покрытие</option>
             <option value="деградация">Степень деградации</option>
+            <option value="улучшение">Тип улучшения (технологическая карта)</option>
             <option value="протеин_%">Протеин в фитомассе</option>
           </optgroup>
           <optgroup label="Вода">
@@ -490,12 +492,14 @@ const UNITS={'орг_вещество_%':'%','pH_почвы':'','N_легког�
 const LABELS={'орг_вещество_%':'Органическое вещество','pH_почвы':'pH почвы','N_легкогидр_мг100г':'N лёгкогидролизуемый','P_подв_мг100г':'P подвижный','K_подв_мг100г':'K подвижный','урож_сух_цга':'Урожайность сухой массы','покрытие_%':'Проективное покрытие','протеин_%':'Протеин в фитомассе','TDS_мг_л':'Минерализация (TDS)','мутность_NTU':'Мутность'};
 const WATER_CAT=[['Благоприятная','#2f8a4c'],['Требует санитарного контроля','#3f9b8f'],['Ограниченно пригодная','#e2b93b'],['Высокий риск','#e07a2e'],['Критическая','#b3261e']];
 const DEGR=[['I ступень','#2f8a4c'],['промежуточное I–II','#a4c24a'],['II ступень','#e0962e'],['II–III ступень','#c2412c']];
-const SOIL_K=['орг_вещество_%','pH_почвы','N_легкогидр_мг100г','P_подв_мг100г','K_подв_мг100г','урож_сух_цга','покрытие_%','протеин_%','деградация'];
+const SOIL_K=['орг_вещество_%','pH_почвы','N_легкогидр_мг100г','P_подв_мг100г','K_подв_мг100г','урож_сух_цга','покрытие_%','протеин_%','деградация','улучшение'];
+const TKCAT=[['поверхностное','#2f8a4c'],['коренное','#c2412c']];
+const TKN={'поверхностное':'Поверхностное улучшение','коренное':'Коренное улучшение (перезалужение)'};
 const WATER_K=['оценка_воды','TDS_мг_л','мутность_NTU','металлы'];
 const METCAT=[['в пределах ПДК','#2f8a4c'],['1 элемент выше ПДК','#e0962e'],['2 элемента выше ПДК','#c2412c']];
 const metOf=(key,tr)=>(MET[tr||TR]||{})[key];
 function metCat(key){const m=metOf(key);if(!m)return null;return METCAT[Math.min(m.over.length,2)][0]}
-const valOf=(f,k)=>k==='металлы'?metCat(f.properties.ключ):P(f)[k];
+const valOf=(f,k)=>k==='металлы'?metCat(f.properties.ключ):k==='улучшение'?((G.tk||{})[f.properties.ключ]||{}).тип:P(f)[k];
 const catColor=(list,v)=>(list.find(x=>x[0]===v)||[,'#999'])[1];
 function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
 function rampColor(r,t){t=Math.max(0,Math.min(1,t))*(r.length-1);const i=Math.min(Math.floor(t),r.length-2),f=t-i,a=hex(r[i]),b=hex(r[i+1]);return 'rgb('+a.map((x,k)=>Math.round(x+(b[k]-x)*f)).join(',')+')'}
@@ -536,7 +540,7 @@ function setClass(m,cls){const el=m.getElement&&m.getElement();if(el){el.classLi
 function themeOptions(){
   const sel=$('#theme');
   [...sel.querySelectorAll('option')].forEach(o=>{if(!o.value)return;
-    const ok=o.value==='металлы'?!!MET[TR]:tripHas(SOIL_K.includes(o.value)?G.soil.features:G.water.features,o.value);
+    const ok=o.value==='металлы'?!!MET[TR]:o.value==='улучшение'?Object.keys(G.tk||{}).length>0:tripHas(SOIL_K.includes(o.value)?G.soil.features:G.water.features,o.value);
     o.disabled=!ok; o.textContent=o.dataset.l+(ok?'':' – нет в этом выезде');});
   if(sel.selectedOptions[0]&&sel.selectedOptions[0].disabled) sel.value='';
 }
@@ -545,8 +549,8 @@ function paint(){const k=$('#theme').value;
   const rs=RAMPS[k]&&SOIL_K.includes(k)?range(G.soil.features,k):[0,1];
   const rw=RAMPS[k]&&WATER_K.includes(k)?range(G.water.features,k):[0,1];
   const lg=$('#legend'), soilK=SOIL_K.includes(k), waterK=WATER_K.includes(k);
-  Object.values(soilById).forEach(m=>{const v=P(m.feature)[k];
-    if(soilK){setClass(m,null);m.setStyle(v==null?{fillColor:'#9aa39d',fillOpacity:.3}:{fillColor:k==='деградация'?catColor(DEGR,v):rampColor(RAMPS[k],(v-rs[0])/(rs[1]-rs[0])),fillOpacity:1});}
+  Object.values(soilById).forEach(m=>{const v=valOf(m.feature,k);
+    if(soilK){setClass(m,null);m.setStyle(v==null?{fillColor:'#9aa39d',fillOpacity:.3}:{fillColor:k==='деградация'?catColor(DEGR,v):k==='улучшение'?catColor(TKCAT,v):rampColor(RAMPS[k],(v-rs[0])/(rs[1]-rs[0])),fillOpacity:1});}
     else if(waterK){setClass(m,null);m.setStyle({fillColor:'#9aa39d',fillOpacity:.3});}
     else {m.setStyle({fillColor:'',fillOpacity:1});setClass(m,'soil-def');}});
   Object.values(waterById).forEach(m=>{const v=valOf(m.feature,k);
@@ -555,6 +559,7 @@ function paint(){const k=$('#theme').value;
     else {m.setStyle({fillColor:'',fillOpacity:1});setClass(m,'water-def');}});
   if(!k){lg.innerHTML=`<div class="it"><span class="sw" style="background:var(--soil)"></span>Почва и травостой</div><div class="it"><span class="sw" style="background:var(--water)"></span>Вода: водоём или скважина</div><div class="it"><span class="sw" style="background:var(--milk)"></span>Молоко: проба (точка в селе)</div><p class="hint">Точки воды стоят в нескольких метрах от точек почвы той же площадки и нарисованы поверх них.</p>`;return}
   if(k==='деградация'){lg.innerHTML=DEGR.map(([n,c])=>`<div class="it"><span class="sw" style="background:${c}"></span>${n}<span class="cnt">${G.soil.features.filter(f=>P(f).деградация===n).length}</span></div>`).join('');return}
+  if(k==='улучшение'){const tk=Object.values(G.tk||{});lg.innerHTML=TKCAT.map(([n,c])=>`<div class="it"><span class="sw" style="background:${c}"></span>${TKN[n]}<span class="cnt">${tk.filter(x=>x.тип===n).length}</span></div>`).join('')+`<p class="hint">По технологическим картам улучшения пастбищ (ноябрь 2026), от выезда не зависит. Нажмите на точку – агроприёмы, удобрения и ожидаемая урожайность.</p>`;return}
   if(k==='металлы'){const n=G.water.features.filter(f=>metCat(f.properties.ключ)).length;
     lg.innerHTML=METCAT.map(([nm,c])=>[nm,c,G.water.features.filter(f=>metCat(f.properties.ключ)===nm).length]).map(([nm,c,v])=>`<div class="it"><span class="sw" style="background:${c}"></span>${nm}<span class="cnt">${v}</span></div>`).join('')
     +`<div class="it"><span class="sw" style="background:#9aa39d;opacity:.4"></span>не определялись<span class="cnt">${G.water.features.length-n}</span></div><p class="hint">ПДК для питьевой воды (приказ МЗ РК № ҚР ДСМ-138). Металлы определены в ${n} пробах из 6 округов.</p>`;return}
@@ -621,6 +626,23 @@ function cmpTable(rows,first='Показатель'){
     return `<tr><td>${r.name}${r.unit?`<span class="u">, ${r.unit}</span>`:''}</td>${vals.map((v,j)=>`<td class="v${TRIPS[j]===TR?' cur':''}">${v==null?'<span class="na">–</span>':(r.fmt?r.fmt(v):fmt(v,r.d??1))}${TRIPS[j]===TR?arrow(prev,v):''}</td>`).join('')}<td class="t">${r.tag?r.tag(vals[i]!=null?TR:TRIPS[vals.map(v=>v!=null).lastIndexOf(true)]):''}</td></tr>`}).join('')}</tbody></table>`;
 }
 const tripNote=()=>`<span class="tripb">${esc(TR)}</span>`;
+const TK=G.tk||{};
+function tkChip(key){const t=TK[key];return t?`<span class="chip ${t.тип==='коренное'?'c-bad':'c-ok'}">${t.тип==='коренное'?'Коренное улучшение':'Поверхностное улучшение'}</span>`:''}
+function tkList(txt){return (txt||'').split('\n').map(s=>`<p>${esc(s)}</p>`).join('')}
+function tkBlock(key){const t=TK[key];if(!t)return '';
+  const cur=P(soilById[key].feature).урож_сух_цга;
+  return `<div class="blk tk"><h4>Технологическая карта улучшения <span class="meta">${esc(t.код)}</span></h4>
+  <div class="row">${tkChip(key)}</div>
+  <table class="kv"><tbody>
+  ${cur!=null?`<tr><td>Урожайность сейчас (${esc(TR)})</td><td class="v">${fmt(cur,1)} ц/га</td></tr>`:''}
+  ${t.урож_ожид_цга!=null?`<tr><td>Ожидается после поверхностного улучшения</td><td class="v">${fmt(t.урож_ожид_цга,1)} ц/га</td></tr>`:''}
+  ${t.урож_ожид_кор_цга!=null?`<tr><td>Ожидается после коренного улучшения</td><td class="v">${fmt(t.урож_ожид_кор_цга,1)} ц/га</td></tr>`:''}
+  </tbody></table>
+  <p class="hint">Воздушно-сухая масса, среднее значение на 2–3-й год жизни трав; диапазоны – в разделах ниже.</p>
+  <details class="blk"><summary>Удобрения</summary>${tkList(t.удобрения)}</details>
+  ${t.коренное?`<details class="blk" open><summary>Коренное улучшение (перезалужение)</summary>${tkList(t.коренное)}${t.продуктивность_кор?`<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность_кор)}</p>`:''}</details>`:''}
+  <details class="blk"${t.коренное?'':' open'}><summary>Поверхностное улучшение</summary>${tkList(t.поверхностное)}<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность)}</p></details>
+  <p class="hint">Полный документ с технологическими картами – в разделе «Документы и источники».</p></div>`}
 function show(kind,key){
   VIEW=[kind,key];
   const m=(kind==='soil'?soilById:waterById)[key]; if(!m) return; select(m);
@@ -650,10 +672,11 @@ function show(kind,key){
       {name:'Клетчатка нерастворимая',unit:'%',d:2,get:t=>pv('клетчатка_нераств_%',t)},
       {name:'Клетчатка растворимая',unit:'%',d:2,get:t=>pv('клетчатка_раств_%',t)},
       {name:'Сухое вещество',unit:'%',d:2,get:t=>pv('сухое_вещество_%',t)}])}</div>`:''}
+    ${tkBlock(key)}
     ${waterById[key]?`<button class="link" data-w="${esc(key)}">Проба воды на этой площадке →</button>`:''}`;
     const qk=[['урож_сух_цга',1,'ц/га сухой массы'],['протеин_%',1,'% протеина'],['покрытие_%',0,'% покрытия'],['орг_вещество_%',2,'% гумуса'],['плотность_г_см3_0_10',2,'г/см³ (0–10 см)']].filter(([k])=>has(p[k])).slice(0,3);
     quick(`Почва и травостой · ${tripNote()}`,`${esc(p.округ)} с.о. · ${esc(p.тс_код)}`,`<span class="meta">${esc(p.нп)} · ${p.широта.toFixed(4)}° с.ш., ${p.долгота.toFixed(4)}° в.д.${p.дата?' · отбор '+esc(p.дата):''}</span>
-    ${deg?`<span class="chip ${dChip[deg]||'c-mute'}">Деградация: ${esc(deg)}</span>`:''}<div class="mini">${qk.map(([k,d,l])=>qv(p[k],d,l)).join('')}</div>
+    ${deg?`<span class="chip ${dChip[deg]||'c-mute'}">Деградация: ${esc(deg)}</span>`:''}${tkChip(key)}<div class="mini">${qk.map(([k,d,l])=>qv(p[k],d,l)).join('')}</div>
     <div class="blk"><h4>Агрохимия почвы</h4>${cmpTable([
       {name:'Гумус (орг. вещество)',unit:'%',get:t=>val('humus',t),tag:tg('humus')},
       {name:'pH',get:t=>val('pH',t),tag:tg('pH')},
@@ -895,6 +918,7 @@ function renderStats(){
     card('Приоритет мероприятий по округам',`<table class="kv"><tbody>${order.filter(g=>byP[g]).map(g=>`<tr><td style="width:38%"><span class="chip ${PRIC[g]}">${g}</span></td><td class="n" style="white-space:normal;text-align:right;color:var(--ink)">${byP[g].sort().map(o=>`<button class="link" data-o="${esc(o)}">${esc(o)}</button>`).join(', ')}</td></tr>`).join('')}</tbody></table><p class="hint">Приоритеты составлены по данным выезда «${esc(I.base)}».</p>`)
     +(nW?card(`Вода: пригодность для поения, ${nW} проб`,`<div class="bars">${wc.map(x=>bar(x[0],x[1],x[2],nW)).join('')}</div><p class="hint">Колиформы в ${coli} пробах из ${nW}, E. coli – в ${ecoli}, минерализация выше 1000 мг/л – в ${salty}.${calc?' Оценка рассчитана по критериям табл. 16 отчёта, мутность в этом выезде не измерялась.':''}</p>`):'')
     +(nD?card(`Пастбища: степень деградации, ${nD} площадки`,`<div class="bars">${dg.map(x=>bar(x[0],x[1],x[2],nD)).join('')}</div>`):card('Пастбища',`<p class="hint">Степень деградации и проективное покрытие в этом выезде не определялись. Есть урожайность, видовой состав и питательность фитомассы.</p>`))
+    +(Object.keys(TK).length?card(`Технологические карты улучшения: ${Object.keys(TK).length} площадки`,`<div class="bars">${TKCAT.map(([n,c])=>bar(TKN[n],c,Object.values(TK).filter(x=>x.тип===n).length,Object.keys(TK).length)).join('')}</div><p class="hint">Раскраска «Тип улучшения» – в списке тематической раскраски точек справа от карты.</p>`):'')
     +metHtml+milkHtml;
 }
 // Таблица всех площадок: столбцы – только показатели, определённые в выбранном выезде
@@ -911,11 +935,12 @@ function renderTable(){
     const cells=[[esc(p.округ),p.округ],[esc(p.тс_код),p.тс],[esc(p.нп),p.нп]];
     sc.forEach(([c,,d])=>{const v=X.vals[c],s=X.sev[c];cells.push([v==null?'–':fmt(v,d),v??'',s>=2?' s'+s:''])});
     if(hasDeg) cells.push([p.деградация?tag(p.деградация,{'I ступень':0,'промежуточное I–II':1,'II ступень':2,'II–III ступень':3}[p.деградация]):'–',p.деградация||'']);
+    if(Object.keys(TK).length) cells.push([TK[k]?tag(TK[k].тип,TK[k].тип==='коренное'?3:0):'–',(TK[k]||{}).тип||'']);
     if(wf){cells.push([`<button class="link" data-w="${esc(k)}" title="Открыть пробу воды">${wf.оценка_воды?tag(wf.оценка_воды,{'Благоприятная':0,'Требует санитарного контроля':1,'Ограниченно пригодная':2,'Высокий риск':3,'Критическая':3}[wf.оценка_воды]):'–'}</button>`,['Благоприятная','Требует санитарного контроля','Ограниченно пригодная','Высокий риск','Критическая'].indexOf(wf.оценка_воды),' wv']);
       wc.forEach(([c,,d])=>{const v=wf[c];cells.push([v==null?'–':fmt(v,d),v??'',c==='E_coli'&&v>0?' s3':c==='TDS_мг_л'&&v>1000?' s2':c==='колиформы'&&v>0?' s2':''])});}
     else {cells.push(['–','']);wc.forEach(()=>cells.push(['–','']));}
     return {k,cells}});
-  const head=['Округ','ТС','Село',...sc.map(x=>x[1]),...(hasDeg?['Деградация']:[]),'Вода: оценка',...wc.map(x=>x[1])];
+  const head=['Округ','ТС','Село',...sc.map(x=>x[1]),...(hasDeg?['Деградация']:[]),...(Object.keys(TK).length?['Улучшение']:[]),'Вода: оценка',...wc.map(x=>x[1])];
   const cur=(VIEW[0]==='soil'||VIEW[0]==='water')?VIEW[1]:null;
   $('#pttable').innerHTML=`<div class="tw ptab"><table class="dt sortable"><thead><tr>${head.map((h,i)=>`<th class="sort" data-i="${i}"${i<3||h==='Вода: оценка'?' style="text-align:left"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click${r.k===cur?' on':''}" data-pt="${esc(r.k)}">${r.cells.map(([h,v,cl],i)=>`<td class="${i<3?'txt':''}${cl||''}" data-s="${escA(v??'')}">${h}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('#pt-meta').textContent=`${TR} · ${rows.length} ${rows.length===4?'площадки':'площадок'}`;

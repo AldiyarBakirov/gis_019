@@ -114,6 +114,7 @@ for (trip, la, lo), grp in pd.DataFrame(пробы).dropna(subset=['lat']).group
 данные['photos'] = json.load(open(BUILD / 'фото.json'))
 данные['ctx'] = json.load(open(BUILD / 'соседи.json'))
 данные['raion'] = json.load(open(BUILD / 'район.json'))   # шаг 5: район в целом, металлы, документы
+данные['tk'] = json.load(open(BUILD / 'техкарты.json'))    # шаг 4а: технологические карты улучшения пастбищ
 
 # ---------- сборка страницы ----------
 css = re.sub(r'url\([^)]*\)', 'none', open(ШАБЛОН / 'leaflet.css').read())
