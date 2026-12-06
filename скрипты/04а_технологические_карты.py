@@ -10,6 +10,8 @@
      и проверяет, что координаты в карточке совпадают с точкой в базе.
   4) Пишет в базу слой «технологические_карты» (точки с атрибутами – для QGIS)
      и build/техкарты.json для сайта.
+  5) Читает короткий план для фермеров из рекомендации/План_улучшения_пастбищ.xlsx
+     (этапы по точкам и список техники) → build/план.json.
 
 Если карты обновятся – замените docx (имя файла то же) и пересоберите сайт.
 """
@@ -113,5 +115,24 @@ if повторы:
 gpd.GeoDataFrame(строки_базы, geometry='geometry', crs=точки.crs).to_file(БАЗА, layer='технологические_карты', driver='GPKG')
 BUILD.mkdir(exist_ok=True)
 json.dump(out, open(BUILD / 'техкарты.json', 'w'), ensure_ascii=False)
+# ---------- короткий план для фермеров ----------
+ПЛАН_XLSX = КОРЕНЬ / 'рекомендации' / 'План_улучшения_пастбищ.xlsx'
+план, техника = {}, {}
+if ПЛАН_XLSX.exists():
+    import pandas as pd
+    тех = pd.read_excel(ПЛАН_XLSX, sheet_name='техника').dropna(subset=['Группа'])
+    техника = {str(r['Группа']).strip(): str(r['Марки']).strip() for _, r in тех.iterrows()}
+    пл = pd.read_excel(ПЛАН_XLSX, sheet_name='план').dropna(subset=['Сельский округ', 'ТС', 'Этап'])
+    for _, r in пл.sort_values(['Сельский округ', 'ТС', 'Этап']).iterrows():
+        к = f"{округ(str(r['Сельский округ']))}_ТС{int(r['ТС'])}"
+        assert к in out, f'План_улучшения_пастбищ.xlsx: нет точки {к}'
+        группы = [g.strip() for g in str(r.get('Техника') or '').split(';') if g.strip() and g.strip() != 'nan']
+        нет = [g for g in группы if g not in техника]
+        assert not нет, f'План_улучшения_пастбищ.xlsx, {к}: нет на листе «техника»: {нет}'
+        план.setdefault(к, []).append(dict(n=int(r['Этап']), name=str(r['Название этапа']).strip(),
+            when=str(r['Когда']).strip(), do=[x.strip() for x in str(r['Что делать']).split('\n') if x.strip()],
+            tech=группы))
+json.dump(dict(plan=план, tech=техника), open(BUILD / 'план.json', 'w'), ensure_ascii=False)
+print(f'  план для фермеров: точек {len(план)} из {len(out)}')
 n = sum(v['тип'] == 'коренное' for v in out.values())
 print(f'Шаг 4а готов: карточек {len(out)} (поверхностное улучшение {len(out) - n}, коренное {n})')
