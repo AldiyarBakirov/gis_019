@@ -663,7 +663,7 @@ function planBlock(key){const t=TK[key],pl=TKP[key];if(!t||!pl)return '';
 function okrPlan(name){const ks=G.soil.features.map(f=>f.properties).filter(p=>p.округ===name&&TKP[p.ключ]).sort((a,b)=>a.тс-b.тс);if(!ks.length)return '';
   const n=k=>ks.filter(p=>TK[p.ключ].тип===k).length, first=(ks.find(p=>TK[p.ключ].тип==='коренное')||ks[0]).ключ;
   return `<div class="blk okrplan"><h4>План улучшения пастбищ</h4>
-    <p class="hint" style="color:var(--ink)">Из ${ks.length} участков: ${[['поверхностное','подсев'],['коренное','перезалужение']].filter(([k])=>n(k)).map(([k,l])=>`${n(k)} – ${l}`).join(', ')}. Выберите участок:</p>
+    <p class="hint" style="color:var(--ink)">${[['поверхностное','подсев'],['коренное','перезалужение']].map(([k,l])=>n(k)===ks.length?`Все ${ks.length} участка – ${l}`:'').join('')||`Из ${ks.length} участков: ${[['поверхностное','подсев'],['коренное','перезалужение']].filter(([k])=>n(k)).map(([k,l])=>`${n(k)} – ${l}`).join(', ')}`}. Выберите участок:</p>
     <div class="tslist">${ks.map(p=>`<button data-op="${esc(p.ключ)}" class="${p.ключ===first?'on':''}"><span class="dot" style="background:${TK[p.ключ].тип==='коренное'?'var(--bad)':'var(--ok)'}"></span>${esc(p.тс_код)} · ${TKF[TK[p.ключ].тип].toLowerCase()}</button>`).join('')}</div>
     <div class="opbody">${planBlock(first)}</div></div>`}
 function tkBlock(key){const t=TK[key];if(!t)return '';
