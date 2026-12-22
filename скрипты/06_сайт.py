@@ -126,6 +126,9 @@ if ПОКАЗЫВАТЬ_ПЛАН:
     html = html.replace('/*ПЛАН*/', '').replace('/*КОНЕЦ_ПЛАНА*/', '')
 else:
     html = re.sub(r'/\*ПЛАН\*/.*?/\*КОНЕЦ_ПЛАНА\*/', '', html, flags=re.S)
+контакты = (f'<p class="contact">Вопросы и замечания по сайту можно написать команде исследователей: '
+            f'<a href="mailto:{ПОЧТА}?subject=%D0%92%D0%BE%D0%BF%D1%80%D0%BE%D1%81%20%D0%BF%D0%BE%20%D1%81%D0%B0%D0%B9%D1%82%D1%83">{ПОЧТА}</a></p>')
+html = html.replace('<!--КОНТАКТЫ-->', контакты)
 html = html.replace('/*LEAFLET_CSS*/', css).replace(
     '/*ДАННЫЕ*/', 'window.GIS=' + json.dumps(данные, ensure_ascii=False, separators=(',', ':'), default=чисто) + ';')
 САЙТ.mkdir(exist_ok=True)
@@ -133,6 +136,11 @@ html = html.replace('/*LEAFLET_CSS*/', css).replace(
 if not html.lstrip().lower().startswith('<!doctype'):
     html = ('<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+            f'<title>{НАЗВАНИЕ_САЙТА}</title>\n'
+            f'<meta name="description" content="{ОПИСАНИЕ_САЙТА}">\n'
+            '<meta property="og:type" content="website">\n<meta property="og:locale" content="ru_RU">\n'
+            f'<meta property="og:title" content="{НАЗВАНИЕ_САЙТА}">\n'
+            f'<meta property="og:description" content="{ОПИСАНИЕ_САЙТА}">\n'
             '</head>\n<body>\n' + html + '\n</body>\n</html>\n')
 (САЙТ / 'index.html').write_text(html, encoding='utf-8')
 (САЙТ / '.nojekyll').write_text('')   # GitHub Pages: отдавать файлы как есть

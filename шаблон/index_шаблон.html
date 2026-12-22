@@ -1,5 +1,4 @@
 <script>(function(){var t="light";try{t=localStorage.getItem("gis019-theme")||"light"}catch(e){}document.documentElement.setAttribute("data-theme",t)})();</script>
-<title>Кормовые ресурсы Уалихановского района</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
@@ -57,6 +56,8 @@ aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;
 .kpi .cmpv{color:var(--muted);font-size:11.5px;font-family:var(--f-mono)}
 .kpi .cmpr{color:var(--ink);font-size:12.5px}
 .kpi .old{color:var(--warn)}
+.contact{margin:0;padding:14px 0 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.contact a{color:var(--accent)}
 .ptab{max-height:70vh;overflow:auto}
 .ptab td .tag{font-size:11px}
 #card .phempty{aspect-ratio:auto;min-height:84px}
@@ -512,6 +513,7 @@ path.ch{stroke:none}
         <div id="pttable"></div>
         <p class="hint">Нажмите на строку – откроется карточка площадки, на ссылку в столбце «Вода» – карточка пробы воды. Заголовки столбцов сортируют таблицу. Оранжевым и красным выделены значения, которые по шкалам оценки ниже нормы или неблагоприятны.</p>
       </section>
+      <!--КОНТАКТЫ-->
     </div>
    </div>
    <button type="button" class="tomap" id="tomap" hidden>↑ К карте</button>
@@ -1286,10 +1288,10 @@ function lineChart(xs,series,o={}){
   return legendH(series)+s+(o.table===false?'':tableView(['',...series.map(se=>se.name+(o.unit?', '+o.unit:''))],xs.map((c,i)=>[esc(o.catTitle?o.catTitle(c,i):c),...series.map(se=>se.values[i]==null?'–':fmt(se.values[i],o.d??0))])));
 }
 function stack100(rows,series){
-  return legendH(series)+`<div class="hb">${rows.map(r=>{const tot=sum(r.vals)||1;
+  return legendH(series)+`<div class="hb">${rows.map(r=>{const tot=r.total||sum(r.vals)||1; // r.total – официальный итог, если он не равен сумме частей
     const tt=ttHtml(r.label,series.map((s,i)=>[s.name,fmt0(r.vals[i])+' гол. · '+fmt(r.vals[i]/tot*100,0)+'%',s.color]));
     return `<div class="hb-r"><span class="l">${esc(r.label)}</span><div class="stk" data-tt="${escA(tt)}">${r.vals.map((v,i)=>v?`<i style="width:${v/tot*100}%;background:${series[i].color}"></i>`:'').join('')}</div><span class="v">${fmt0(tot)}</span></div>`}).join('')}</div>`
-  +tableView(['',...series.map(s=>s.name),'Всего'],rows.map(r=>[esc(r.label),...r.vals.map(v=>fmt0(v)),fmt0(sum(r.vals))]));
+  +tableView(['',...series.map(s=>s.name),'Всего'],rows.map(r=>[esc(r.label),...r.vals.map(v=>fmt0(v)),fmt0(r.total||sum(r.vals))]));
 }
 function heat(rowL,colL,M,o){
   return `<div class="tw"><div class="heat" style="grid-template-columns:auto repeat(${colL.length},minmax(34px,1fr))"><span></span>${colL.map(c=>`<span class="h">${esc(c)}</span>`).join('')}
@@ -1358,8 +1360,8 @@ PAGE.zhivotnovodstvo=()=>{
   ${kpi(fmt0(okrSum(o=>o.livestock['Свиньи'])),'свиней')}${kpi(fmt0(okrSum(o=>o.livestock['Птица'])),'птицы','куры, утки, гуси')}${kpi('25–30 тыс. т','молока в год','удой '+fmt0(fact('Средний удой на корову (ЛПХ и КХ)'))+' кг на корову')}</div>
   <div class="grid2">
   ${card('Поголовье по округам',hbars(ls,[{name:'КРС',color:S1},{name:'МРС',color:S2},{name:'Лошади',color:S3}],{unit:'гол.'})+`<p class="src">${SRC_AK} Поголовье на 01.01.2026.</p>`,'гол.')}
-  ${card('Кому принадлежит скот',stack100([['КРС','КРС'],['Коровы','Коровы'],['МРС','МРС'],['Лошади','Лошади']].map(([k,l])=>({label:l,vals:['население','КФХ, ИП','юрлица'].map(c=>cat(k,c))})),[{name:'Личные хозяйства населения',color:S1},{name:'Крестьянские хозяйства, ИП',color:S2},{name:'Юридические лица',color:S3}])
-    +`<p class="take">${(()=>{const C=[['население','у населения'],['КФХ, ИП','в крестьянских хозяйствах'],['юрлица','у юридических лиц']];const top=k=>C.map(([c,n])=>[n,cat(k,c)/tot(k)*100]).sort((a,b)=>b[1]-a[1])[0];return ['КРС','МРС','Лошади'].map(k=>{const [n,v]=top(k);return `${k==='Лошади'?'лошадей':k} больше всего ${n} (${fmt(v,0)}%)`}).join(', ').replace(/^./,c=>c.toUpperCase())+'.'})()} Коровы поделены почти поровну между населением и крестьянскими хозяйствами.</p><p class="src">${SRC_AK}</p>`)}
+  ${card('Кому принадлежит скот',stack100([['КРС','КРС'],['Коровы','Коровы'],['МРС','МРС'],['Лошади','Лошади']].map(([k,l])=>({label:l,total:tot(k),vals:['население','КФХ, ИП','юрлица'].map(c=>cat(k,c))})),[{name:'Личные хозяйства населения',color:S1},{name:'Крестьянские хозяйства, ИП',color:S2},{name:'Юридические лица',color:S3}])
+    +`<p class="take">${(()=>{const C=[['население','у населения'],['КФХ, ИП','в крестьянских хозяйствах'],['юрлица','у юридических лиц']];const top=k=>C.map(([c,n])=>[n,cat(k,c)/tot(k)*100]).sort((a,b)=>b[1]-a[1])[0];return ['КРС','МРС','Лошади'].map(k=>{const [n,v]=top(k);return `${k==='Лошади'?'лошадей':k} больше всего ${n} (${fmt(v,0)}%)`}).join(', ').replace(/^./,c=>c.toUpperCase())+'.'})()} Коровы поделены почти поровну между населением и крестьянскими хозяйствами.</p><p class="src">${SRC_AK}${(()=>{const d=tot('КРС')-['население','КФХ, ИП','юрлица'].reduce((a,c)=>a+cat('КРС',c),0);return d>0?` По ${fmt0(d)} головам КРС в с. Жамбыл (Бидайыкский округ) владелец в ответе не указан.`:''})()}</p>`)}
   </div>
   ${card('Хватает ли корма на пастбищах: кормовой баланс',hbars(prov,[{name:'Кормовой баланс',color:S1}],{unit:'%',ref:100,colorOf:v=>provCol(v),valText:r=>fmt0(r.vals[0])+'%'})
     +`<p class="take">${short.length?`Пастбищ не хватает в ${short.length===1?'одном округе':short.length+' округах'}: ${short.map(r=>`${r.label} (${fmt0(r.vals[0])}%)`).join(', ')}. `:''}В целом по району пастбища дают ${fmt(sum(Object.values(LD.okr).map(v=>v.res))/1000,0)} тыс. ц кормовых единиц при потребности ${fmt(sum(Object.values(LD.okr).map(v=>v.need))/1000,0)} тыс. ц, но запас сосредоточен в отдалённых Карасуском, Коктерекском и Кайратском округах. Как это изменится после улучшения пастбищ – на вкладке «План улучшения пастбищ».</p>
@@ -1600,7 +1602,8 @@ PAGE.istochniki=()=>{
     <dt>Молоко</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">ТР ТС 033/2013, СТ РК 1760-2019.</dd>
     <dt>Агрохимия почвы</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">Группировки по обеспеченности; P₂O₅ и K₂O – по Мачигину для карбонатных почв.</dd>
     <dt>Границы и координаты сёл</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">© участники OpenStreetMap (ODbL).</dd>
-    <dt>Погода</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">Казгидромет: метеостанция Кишкенеколь, агропост Актуесай, 2016–2026.</dd></dl>`)}`;
+    <dt>Погода</dt><dd style="white-space:normal;text-align:left;font-family:var(--f-body)">Казгидромет: метеостанция Кишкенеколь, агропост Актуесай, 2016–2026.</dd></dl>`)}
+  <!--КОНТАКТЫ-->`;
 };
 
 // ---- маршрутизация вкладок ----
