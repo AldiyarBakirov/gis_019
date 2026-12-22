@@ -739,8 +739,11 @@ function tkBlock(key){const t=TK[key];if(!t)return '';
   ${t.коренное?`<details class="blk" open><summary>Коренное улучшение (перезалужение)</summary>${tkList(t.коренное)}${t.продуктивность_кор?`<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность_кор)}</p>`:''}</details>`:''}
   <details class="blk"${t.коренное?'':' open'}><summary>Поверхностное улучшение</summary>${tkList(t.поверхностное)}<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность)}</p></details>
   <p class="hint">Полный документ с технологическими картами – в разделе «Документы и источники».</p></div>`}
-function nutBlock(key){const n=((LD.points[key]||{}).nut);if(!n)return '';
-  return `<div class="blk"><h4>Питательность травы <span class="meta">расчёт по Мартовицкой</span></h4><div class="mini">${qv(n.ke,2,'к. ед. в 1 кг корма')}${qv(n.eke,2,'ЭКЕ для КРС')}${qv(n.pp,0,'г переваримого протеина в 1 кг')}${qv(n.cp,1,'% сырого протеина в СВ')}</div></div>`}
+// Питательность фитомассы: одно значение на точку, от выезда не зависит
+const NUT=[['протеин_%','Сырой протеин','% СВ',1],['перев_протеин_г_кг','Переваримый протеин','г/кг',1],['корм_ед_кг','Кормовые единицы','к. ед./кг',2],['жир_%','Сырой жир','% СВ',1],['клетчатка_%','Сырая клетчатка','% СВ',1],['зола_%','Сырая зола','% СВ',1],['сахар_%','Сахар','% СВ',2],['крахмал_%','Крахмал','% СВ',1],['каротин_мг_кг','Каротин','мг/кг',1]];
+function nutBlock(key){const p=soilById[key].feature.properties;if(!NUT.some(([k])=>p[k]!=null))return '';
+  const X=IT().points[key]||{cls:{},sev:{}};
+  return `<div class="blk"><h4>Питательность фитомассы <span class="meta">расчёт по Мартовицкой</span></h4><table class="kv"><tbody>${NUT.map(([k,n,u,d])=>`<tr><td>${n}<span class="u">, ${u}</span></td><td class="v">${fmt(p[k],d)}</td><td class="t">${k==='протеин_%'?tag(X.cls.protein,X.sev.protein):''}</td></tr>`).join('')}</tbody></table><p class="hint">СВ – сухое вещество. Кормовые единицы и переваримый протеин – в 1 кг воздушно-сухого корма.</p></div>`}
 function microBlock(key){const f=soilById[key].feature;
   const pv=(k,t)=>{const x=(f.properties.t[t]||{})[k];return x==null?null:x};
   if(!TRIPS.some(t=>pv('бактерии_млн',t)!=null||pv('плесень_тыс',t)!=null))return '';
@@ -781,11 +784,6 @@ function show(kind,key){
       {name:'Высота травостоя, ср.',unit:'см',get:t=>pv('высота_ср_см',t)}])}
       ${p.доминанты?`<div class="species"><b>Доминанты:</b> ${esc(p.доминанты)}<br><b>Субдоминанты:</b> ${esc(p.субдоминанты||'–')}</div>`:''}
       ${X.species&&X.species.text?`<div class="row">${tag(X.species.text,X.species.sev)}</div>`:''}</div>
-    ${TRIPS.some(t=>pv('протеин_%',t)!=null)?`<div class="blk"><h4>Питательность фитомассы <span class="meta">FOSS NIRS DS3</span></h4>${cmpTable([
-      {name:'Протеин',unit:'%',get:t=>pv('протеин_%',t),tag:tg('protein')},
-      {name:'Клетчатка нерастворимая',unit:'%',d:2,get:t=>pv('клетчатка_нераств_%',t)},
-      {name:'Клетчатка растворимая',unit:'%',d:2,get:t=>pv('клетчатка_раств_%',t)},
-      {name:'Сухое вещество',unit:'%',d:2,get:t=>pv('сухое_вещество_%',t)}])}</div>`:''}
     ${nutBlock(key)}
     ${microBlock(key)}
     ${tkBlock(key)}
@@ -963,12 +961,12 @@ function showOkr(name){
     {name:'K₂O подвижный',unit:'мг/кг',d:0,get:t=>mv('K',t),tag:mt('K')},
     {name:'Урожайность сухой массы',unit:'ц/га',get:t=>mv('yield',t),tag:mt('yield')},
     {name:'Проективное покрытие',unit:'%',d:0,get:t=>mv('cover',t),tag:mt('cover')},
-    {name:'Протеин в фитомассе',unit:'%',get:t=>mv('protein',t),tag:mt('protein')},
     {name:'Бактерии в почве',unit:'млн КОЕ/г',d:2,get:t=>avg('бактерии_млн',t)},
     {name:'Плесневые грибы на травостое',unit:'тыс. КОЕ/г',d:2,get:t=>avg('плесень_тыс',t)},
     {name:'Вода: пробы с E. coli',d:0,get:t=>Mt(t).n_water?Mt(t).w_ecoli:null,tag:t=>{const v=Mt(t).w_ecoli;return Mt(t).n_water?tag(v?'обнаружена':'нет',v>=2?3:v?2:0):''}},
     {name:'Вода: TDS выше 1000 мг/л',d:0,get:t=>Mt(t).n_water?Mt(t).w_salty:null,tag:t=>{const v=Mt(t).w_salty;return Mt(t).n_water?tag(v?'есть':'нет',v>=2?3:v?2:0):''}}])}
-  <p class="hint">Число проб воды – из 4 в каждом выезде.</p></div>
+  <p class="hint">Число проб воды – из 4 в каждом выезде.</p>
+  ${mv('protein',TR)!=null?`<table class="kv"><tbody><tr><td>Протеин в фитомассе<span class="u">, % СВ</span></td><td class="v">${fmt(mv('protein',TR),1)}</td><td class="t">${mt('protein')(TR)}</td></tr></tbody></table>`:''}</div>
 `,'Рекомендации, заключения и паспорт – под картой ↓');
   focusCard();}
 function home(){
@@ -985,17 +983,17 @@ function home(){
   <details class="blk"><summary>Шкалы оценки показателей</summary><table class="kv"><thead><tr><th>Показатель</th><th>Градации</th></tr></thead><tbody>
   ${Object.values(sc).map(s=>`<tr><td>${esc(s.name)}, ${esc(s.unit)}<br><span class="meta">${esc(s.src)}</span></td><td class="n" style="white-space:normal;text-align:left">${s.names.map((n,i)=>`${esc(n)}${i<s.edges.length?' ≤ '+String(s.edges[i]).replace('.',','):' > '+String(s.edges[s.edges.length-1]).replace('.',',')}`).join('<br>')}</td></tr>`).join('')}
   </tbody></table><p class="hint">P и K по Мачигину пересчитаны из мг/100 г протокола в мг/кг (×10) и отнесены к P₂O₅ и K₂O. Шкалы урожайности, плотности и протеина рабочие, их стоит сверить со специалистами проекта.</p></details>
-  <p class="note">Источники: протокол испытаний № 212 (агрохимия почвы, 44 пробы), отчёты по проекту 019 за август и сентябрь 2026 (плотность и влажность почвы, травостой, питательность, вода, молоко, фото), GPS-координаты полевой группы. Границы района и округов, координаты сёл: OpenStreetMap.</p>`;
+  <p class="note">Источники: протокол испытаний № 212 (агрохимия почвы, 44 пробы), отчёты по проекту 019 за август и сентябрь 2026 (плотность и влажность почвы, травостой, вода, молоко, фото), расчёт питательности фитомассы по Мартовицкой, GPS-координаты полевой группы. Границы района и округов, координаты сёл: OpenStreetMap.</p>`;
 }
 
 // ---------- Под картой: плитки сводки, итоги выезда, таблица площадок ----------
 // Плитки сводки: по району или по выбранному округу. Если показателя нет в выбранном выезде – берётся последний выезд, где он есть.
 const inO=(feats,o)=>o?feats.filter(f=>f.properties.округ===o):feats;
-const avgS=k=>(tr,o)=>{const v=inO(G.soil.features,o).map(f=>(f.properties.t[tr]||{})[k]).filter(x=>typeof x==='number');return v.length?{v:v.reduce((a,b)=>a+b,0)/v.length,min:Math.min(...v),max:Math.max(...v),n:v.length}:null};
+const avgS=k=>(tr,o)=>{const v=inO(G.soil.features,o).map(f=>P(f,tr)[k]).filter(x=>typeof x==='number');return v.length?{v:v.reduce((a,b)=>a+b,0)/v.length,min:Math.min(...v),max:Math.max(...v),n:v.length}:null};
 const cntF=(feats,need,fn)=>(tr,o)=>{const fs=inO(feats,o).filter(f=>has((f.properties.t[tr]||{})[need]));return fs.length?{v:fs.filter(f=>fn(P(f,tr))).length,n:fs.length}:null};
 const KPI=[
   {l:'Урожайность сухой массы, ср.',u:'ц/га',d:1,get:avgS('урож_сух_цга')},
-  {l:'Протеин в фитомассе, ср.',u:'%',d:1,get:avgS('протеин_%')},
+  {l:'Протеин в фитомассе, ср.',u:'%',d:1,one:1,get:avgS('протеин_%')},
   {l:'Проективное покрытие, ср.',u:'%',d:0,get:avgS('покрытие_%')},
   {l:'Гумус (орг. вещество), ср.',u:'%',d:2,get:avgS('орг_вещество_%')},
   {l:'Пастбища: деградация II ступени и выше',cnt:'площадок',get:cntF(G.soil.features,'деградация',p=>/^II/.test(p.деградация))},
@@ -1023,7 +1021,7 @@ function renderKpis(){
     }
     if(!k.cnt) lines.push(`<small>разброс ${fmt(c.min,k.d)}–${fmt(c.max,k.d)}${O?` по ${c.n} точкам`:''}</small>`);
     if(t!==TR) lines.push(`<span class="cmpv old">данные за ${esc(SHORT(t).toLowerCase())}</span>`);
-    else other.forEach(x=>{const y=k.get(x,O);if(y)lines.push(`<span class="cmpv">${esc(SHORT(x))}: ${val(k,y)}</span>`)});
+    else if(!k.one) other.forEach(x=>{const y=k.get(x,O);if(y)lines.push(`<span class="cmpv">${esc(SHORT(x))}: ${val(k,y)}</span>`)});
     return `<div class="kpi"><span>${esc(k.l)}</span><b>${big}</b>${lines.join('')}</div>`}).join('');
   const trip=G.trips.find(t=>t.id===TR);
   $('#b-title').textContent=O?`Сводка: ${O} округ`:'Сводка: весь район';
