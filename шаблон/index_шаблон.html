@@ -102,6 +102,18 @@ table.kv .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin
 .blk h4{margin:0;font-size:13px;font-weight:600}
 .tk p{margin:0 0 4px} .tk details p{font-size:13px}
 .plan{display:flex;flex-direction:column;gap:10px}
+#card .stg{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:560px){#card .stg{grid-template-columns:minmax(0,1fr)}}
+.vsw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vsw button{all:unset;box-sizing:border-box;cursor:pointer;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:3px;font-size:13px}
+.vsw button:hover{border-color:var(--accent)} .vsw button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vsw button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+.vsw b{font-size:14.5px;font-weight:600} .vsw .y{font-size:17px;font-weight:600;margin-top:2px} .vsw .s{color:var(--muted);font-size:12.5px}
+.tkf summary{cursor:pointer} 
+table.tkm{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.tkm th,.tkm td{border-top:1px solid var(--line);padding:8px 0;text-align:left;vertical-align:top;line-height:1.45}
+.tkm th{width:27%;min-width:104px;font-weight:500;color:var(--muted);padding-right:12px} .tkm td div+div{margin-top:4px}
+.tkraw{margin-top:8px} .tkraw p{font-size:12.5px;margin:6px 0}
 .stg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .st{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
 .sth{display:flex;align-items:center;gap:8px} .stn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600;flex:none}
@@ -344,7 +356,7 @@ path.ch{stroke:none}
 .useg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .useg button{all:unset;cursor:pointer;padding:5px 11px;font-size:13px}
 .useg button.on{background:var(--accent);color:var(--accent-ink)}
-.cal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 6px}
+.cal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 6px}
 .cal>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
 .cal h4{margin:0;font-size:13.5px;display:flex;align-items:center;gap:8px}
 .cal .ci{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px dashed var(--line);font-size:13px}
@@ -360,6 +372,7 @@ path.ch{stroke:none}
 .ylb i.e{background:var(--s3)}
 .yl{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
 .ulp{padding:10px 0 4px}
+@media (max-width:1100px){.cal{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:820px){.ways,.cal,.flow{grid-template-columns:minmax(0,1fr)}.ulh .nm{min-width:0}}
 @media (max-width:820px){.app{height:auto}.page{overflow:visible}.wrap{padding:16px 16px 48px}.hb-r{grid-template-columns:minmax(80px,110px) minmax(0,1fr) auto}.mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -711,20 +724,29 @@ function cmpTable(rows,first='Показатель'){
 const tripNote=()=>`<span class="tripb">${esc(TR)}</span>`;
 const TK=G.tk||{};
 function tkChip(key){const t=TK[key];return t?`<span class="chip ${t.тип==='коренное'?'c-bad':'c-ok'}">${t.тип==='коренное'?'Коренное улучшение':'Поверхностное улучшение'}</span>`:''}
-function tkFull(key){const t=TK[key];return `<p><b>Удобрения</b></p>${tkList(t.удобрения)}`+(t.коренное?`<p><b>Коренное улучшение (перезалужение)</b></p>${tkList(t.коренное)}${t.продуктивность_кор?`<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность_кор)}</p>`:''}`:'')+`<p><b>Поверхностное улучшение</b></p>${tkList(t.поверхностное)}<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность)}</p>`}
 function tkList(txt){return (txt||'').split('\n').map(s=>`<p>${esc(s)}</p>`).join('')}
+// Полная технологическая карта выбранного варианта: строки + исходный текст документа
+function tkFull(key,v){const t=TK[key];return `<table class="tkm"><tbody>${t.карта[v].map(([h,x])=>`<tr><th scope="row">${esc(h)}</th><td>${x.split('\n').map(l=>`<div>${esc(l)}</div>`).join('')}</td></tr>`).join('')}</tbody></table>
+  <details class="tkraw"><summary>Показать полный текст документа</summary>${tkList(t[v])}<p><b>Ожидаемая продуктивность.</b> ${esc(v==='коренное'?t.продуктивность_кор:t.продуктивность)}</p></details>`}
 const TKP=(G.tkplan||{}).plan||{}, TKT=(G.tkplan||{}).tech||{};
 const TKF={'поверхностное':'Подсев','коренное':'Перезалужение'};
-function planBlock(key){const t=TK[key],pl=TKP[key];if(!t||!pl)return '';
-  const f=soilById[key].feature, cur=TRIPS.map(tr=>(f.properties.t[tr]||{}).урож_сух_цга).filter(v=>v!=null).pop();
-  const exp=t.тип==='коренное'?t.урож_ожид_кор_цга:t.урож_ожид_цга;
-  return `<div class="plan"><div class="row" style="justify-content:space-between;gap:8px">
-    <span class="chip ${t.тип==='коренное'?'c-bad':'c-ok'}">${f.properties.тс_код}: ${TKF[t.тип]}${t.тип==='коренное'?' – распахать и засеять заново':' – подсеять в дернину'}</span>
-    ${exp!=null?`<span class="meta">Урожай ${cur!=null?`<b>${fmt(cur,1)}</b> → `:''}<b>${fmt(exp,1)} ц/га</b> сухой массы</span>`:''}</div>
+const tkExp=(t,v)=>v==='коренное'?t.урож_ожид_кор_цга:t.урож_ожид_цга;
+// План участка. v – вариант: перезалужение или подсев; по умолчанию рекомендованный. Где рекомендовано перезалужение, можно выбрать и подсев.
+function planBlock(key,v,full){const t=TK[key];if(!t||!TKP[key])return '';
+  v=v||t.тип; const pl=TKP[key][v], two=!!TKP[key].коренное;
+  const f=soilById[key].feature, cur=TRIPS.map(tr=>(f.properties.t[tr]||{}).урож_сух_цга).filter(x=>x!=null).pop();
+  const opt=(k,rec,txt)=>`<button type="button" data-tkv="${k}" class="${v===k?'on':''}" aria-pressed="${v===k}"><span class="row" style="gap:6px"><b>${TKF[k]}</b>${rec?'<span class="tag c-ok">рекомендуется</span>':''}</span><span class="s">${txt}</span><span class="y">${fmt(tkExp(t,k),1)} ц/га</span></button>`;
+  return `<div class="plan" data-key="${esc(key)}"><div class="row" style="justify-content:space-between;gap:8px">
+    ${two?`<b>${f.properties.тс_код}: два варианта</b><span class="meta">Урожай сейчас ${cur!=null?`<b>${fmt(cur,1)} ц/га</b> сухой массы`:'–'}</span>`
+      :`<span class="chip c-ok">${f.properties.тс_код}: Подсев – подсеять в дернину</span><span class="meta">Урожай ${cur!=null?`<b>${fmt(cur,1)}</b> → `:''}<b>${fmt(tkExp(t,v),1)} ц/га</b> сухой массы</span>`}</div>
+    ${two?`<div class="vsw" role="group" aria-label="Вариант улучшения">${opt('коренное',1,'Распахать и засеять заново')}${opt('поверхностное',0,'Если нет возможности распахать')}</div>`:''}
     <div class="stg">${pl.map(s=>`<div class="st"><div class="sth"><span class="stn">${s.n}</span><b>${esc(s.name)}</b></div><div class="stw">${esc(s.when)}</div>
       <ul>${s.do.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
       ${s.tech.length?`<details class="stt"><summary>Чем делать</summary>${s.tech.map(g=>`<p><b>${esc(g)}:</b> ${esc(TKT[g]||'')}</p>`).join('')}</details>`:''}</div>`).join('')}</div>
-    <p class="hint">Урожай после улучшения – среднее на 2–3-й год; в первый год травы в основном растят корни.</p></div>`}
+    <p class="hint">Урожай после улучшения – среднее на 2–3-й год; в первый год травы в основном растят корни.</p>
+    <details class="tkf"${full?' open':''}><summary>Полная технологическая карта (для агронома): ${TKF[v].toLowerCase()} <span class="meta">${esc(t.код)}</span></summary>${tkFull(key,v)}</details></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tkv]');if(!b)return;const p=b.closest('.plan'),v=b.dataset.tkv;
+  const w=document.createElement('div');w.innerHTML=planBlock(p.dataset.key,v,p.querySelector('.tkf').open);const n=w.firstElementChild;p.replaceWith(n);n.querySelector(`[data-tkv="${v}"]`).focus({preventScroll:true})});
 function okrPlan(name){const ks=G.soil.features.map(f=>f.properties).filter(p=>p.округ===name&&TKP[p.ключ]).sort((a,b)=>a.тс-b.тс);if(!ks.length)return '';
   const n=k=>ks.filter(p=>TK[p.ключ].тип===k).length, first=(ks.find(p=>TK[p.ключ].тип==='коренное')||ks[0]).ключ;
   return `<div class="blk okrplan"><h4>План улучшения пастбищ</h4>
@@ -732,21 +754,7 @@ function okrPlan(name){const ks=G.soil.features.map(f=>f.properties).filter(p=>p
     <div class="tslist">${ks.map(p=>`<button data-op="${esc(p.ключ)}" class="${p.ключ===first?'on':''}"><span class="dot" style="background:${TK[p.ключ].тип==='коренное'?'var(--bad)':'var(--ok)'}"></span>${esc(p.тс_код)} · ${TKF[TK[p.ключ].тип].toLowerCase()}</button>`).join('')}</div>
     <div class="opbody">${planBlock(first)}</div></div>`}
 function tkBlock(key){const t=TK[key];if(!t)return '';
-  const cur=P(soilById[key].feature).урож_сух_цга;
-  if(TKP[key]) return `<div class="blk tk"><h4>План улучшения пастбища</h4>${planBlock(key)}
-  <details class="blk"><summary>Полная технологическая карта (для агронома) <span class="meta">${esc(t.код)}</span></summary>${tkFull(key)}</details></div>`;
-  return `<div class="blk tk"><h4>Технологическая карта улучшения <span class="meta">${esc(t.код)}</span></h4>
-  <div class="row">${tkChip(key)}</div>
-  <table class="kv"><tbody>
-  ${cur!=null?`<tr><td>Урожайность сейчас (${esc(TR)})</td><td class="v">${fmt(cur,1)} ц/га</td></tr>`:''}
-  ${t.урож_ожид_цга!=null?`<tr><td>Ожидается после поверхностного улучшения</td><td class="v">${fmt(t.урож_ожид_цга,1)} ц/га</td></tr>`:''}
-  ${t.урож_ожид_кор_цга!=null?`<tr><td>Ожидается после коренного улучшения</td><td class="v">${fmt(t.урож_ожид_кор_цга,1)} ц/га</td></tr>`:''}
-  </tbody></table>
-  <p class="hint">Воздушно-сухая масса, среднее значение на 2–3-й год жизни трав; диапазоны – в разделах ниже.</p>
-  <details class="blk"><summary>Удобрения</summary>${tkList(t.удобрения)}</details>
-  ${t.коренное?`<details class="blk" open><summary>Коренное улучшение (перезалужение)</summary>${tkList(t.коренное)}${t.продуктивность_кор?`<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность_кор)}</p>`:''}</details>`:''}
-  <details class="blk"${t.коренное?'':' open'}><summary>Поверхностное улучшение</summary>${tkList(t.поверхностное)}<p><b>Ожидаемая продуктивность:</b> ${esc(t.продуктивность)}</p></details>
-  <p class="hint">Полный документ с технологическими картами – в разделе «Документы и источники».</p></div>`}
+  return `<div class="blk tk"><h4>План улучшения пастбища</h4>${planBlock(key)}</div>`}
 // Питательность фитомассы: одно значение на точку, от выезда не зависит
 const NUT=[['протеин_%','Сырой протеин','% СВ',1],['перев_протеин_г_кг','Переваримый протеин','г/кг',1],['корм_ед_кг','Кормовые единицы','к. ед./кг',2],['жир_%','Сырой жир','% СВ',1],['клетчатка_%','Сырая клетчатка','% СВ',1],['зола_%','Сырая зола','% СВ',1],['сахар_%','Сахар','% СВ',2],['крахмал_%','Крахмал','% СВ',1],['каротин_мг_кг','Каротин','мг/кг',1]];
 function nutBlock(key){const p=soilById[key].feature.properties;if(!NUT.some(([k])=>p[k]!=null))return '';
@@ -1522,22 +1530,23 @@ PAGE.uluchshenie=()=>{
   const way=(cls,title,when,flow,arr,btn)=>`<div class="way ${cls}"><h3>${title}</h3><p class="when">${when}</p>
     <div class="flow">${flow.map(([h,t])=>`<div><b>${h}</b>${t}</div>`).join('')}</div>
     <div class="wres">Урожай на этих участках: <b>${fmt(avg(arr.map(ulNow)),1)} → ${fmt(avg(arr.map(ulExp)),1)}</b> ц/га</div>
+    ${btn==='коренное'?`<p class="hint" style="margin:0">Нет возможности распахать? На этих участках можно сделать и подсев: урожай тогда будет около <b>${fmt(avg(arr.map(p=>TK[p.ключ].урож_ожид_цга)),1)} ц/га</b>. Оба варианта – в плане участка.</p>`:''}
     <div><button class="link" data-ut="${btn}">Показать ${arr.length} ${uch(arr.length)} ↓</button></div></div>`;
   return `<h2>План улучшения пастбищ</h2>
-  <p class="lead">Для каждого из 44 обследованных участков составлена технологическая карта: что сделать, когда и с какими нормами, чтобы восстановить травостой и поднять урожай. Выберите свой округ и участок – план работ откроется по этапам.</p>
+  <p class="lead">Для каждого из 44 обследованных участков составлена технологическая карта: что сделать, когда и с какими нормами, чтобы восстановить травостой и поднять урожай. Где рекомендовано перезалужение, есть и второй вариант – подсев. Выберите свой округ и участок – план работ откроется по этапам.</p>
   <div class="kpis">${kpi(pts.length,'обследованных участков',okrs.length+' сельских округов')}${kpi(P.length,'участков – подсев','травостой сохранился')}${kpi(K.length,'участков – перезалужение','пастбище сильно выбито')}${kpi(fmt(avg(pts.map(ulNow)),1)+' → '+fmt(avg(pts.map(ulExp)),1),'ц/га – средний урожай','сейчас → после улучшения')}</div>
   <div class="ways">
   ${way('ok','Подсев – подлечить пастбище','<b>Когда:</b> травостой сохранился, дернина живая. Землю не распахивают, а помогают траве восстановиться.',
-    [['Осень','щелевание и рыхление дернины'],['Весна или июль','подкормка и подсев трав прямо в дернину'],['Дальше',rotLink('пастбищеоборот')+', без перегрузки']],P,'поверхностное')}
+    [['Осень и зима','щелевание и рыхление дернины, снегозадержание'],['Весна или июль','подсев трав прямо в дернину'],['Дальше','<span>'+rotLink('пастбищеоборот')+', без перегрузки</span>']],P,'поверхностное')}
   ${way('bad','Перезалужение – засеять заново','<b>Когда:</b> пастбище сильно выбито – трава редкая, ценных видов мало, урожай низкий. Старый травостой заменяют новой травосмесью.',
-    [['Осень','вспашка или щелевание с дискованием'],['Весна или июль','культивация и посев новой травосмеси'],['2-й год','подкормка, полный урожай – на 2–3-й год']],K,'коренное')}
+    [['Осень и зима','вспашка или щелевание с дискованием, снегозадержание'],['Весна или июль','культивация и посев новой травосмеси'],['Дальше','полный урожай – на 2–3-й год']],K,'коренное')}
   </div>
   ${rotCard()}
   <div class="cardp" id="ul-box"><div class="row" style="justify-content:space-between;gap:10px 16px">
     <h3>Найдите свой участок</h3>
     <div class="row" style="gap:10px;flex-wrap:wrap"><label class="fsel">Округ <select id="ul-okr" aria-label="Округ"><option value="">Все округа</option>${okrs.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>
     <div class="useg" id="ul-type"><button data-ut="" class="on">Все</button><button data-ut="поверхностное">Подсев</button><button data-ut="коренное">Перезалужение</button></div></div></div>
-    <p class="hint" style="margin:6px 0 0">Календарь работ для выбранных участков – сколько участков на каждом этапе:</p>
+    <p class="hint" style="margin:6px 0 0">Календарь работ для выбранных участков по рекомендованному варианту – сколько участков на каждом этапе:</p>
     <div id="ul-cal"></div>
     <div class="row" style="gap:14px;font-size:12px;color:var(--muted)"><span><i style="display:inline-block;width:14px;height:5px;border-radius:3px;background:var(--s1l);margin-right:5px"></i>урожай сейчас</span><span><i style="display:inline-block;width:14px;height:5px;border-radius:3px;background:var(--s3);margin-right:5px"></i>после улучшения</span></div>
     <div id="ul-list"></div></div>
@@ -1555,15 +1564,16 @@ function ulPts(){return G.soil.features.map(f=>f.properties).filter(p=>TK[p.кл
 function ulNow(p){return TRIPS.map(tr=>(p.t[tr]||{}).урож_сух_цга).filter(v=>v!=null).pop()}
 function ulExp(p){const t=TK[p.ключ];return t.тип==='коренное'?t.урож_ожид_кор_цга:t.урож_ожид_цга}
 function ulCal(sel){if(!sel.length)return '<p class="hint">Нет участков по выбранным условиям.</p>';
-  const st=(p,i)=>((TKP[p.ключ]||[])[i]||{do:[]}).do.join(' '), ty=p=>TK[p.ключ].тип;
+  const st=(p,i)=>((TKP[p.ключ]||{})[TK[p.ключ].тип][i]||{do:[]}).do.join(' '), ty=p=>TK[p.ключ].тип;
   const C=[['Осень','после окончания пастьбы',[['Щелевание и рыхление дернины',p=>ty(p)==='поверхностное'],['Вспашка с оборотом пласта',p=>st(p,0).includes('Вспашка с')],['Щелевание и дискование без вспашки',p=>st(p,0).includes('Вспашку не проводить')],['Суперфосфат',p=>st(p,0).includes('Суперфосфат')],['Калий хлористый',p=>st(p,0).includes('Калий')]]],
-    ['Весна или июль','конец апреля – начало мая или июль',[['Селитра ранней весной',p=>ty(p)==='поверхностное'],['Подсев трав в дернину',p=>ty(p)==='поверхностное'],['Боронование, культивация, посев новой травосмеси',p=>ty(p)==='коренное'],['Удобрения в рядки при посеве',p=>true]]],
-    ['Дальше','каждый сезон',[['Подкормка селитрой ранней весной (со 2-го года)',p=>ty(p)==='коренное'],['Пастбищеоборот, не перегружать пастбище',p=>ty(p)==='поверхностное']]]];
+    ['Зима','снег от 12–15 см',[['Снегозадержание',p=>true]]],
+    ['Весна или июль','конец апреля – начало мая или июль',[['Подсев трав в дернину',p=>ty(p)==='поверхностное'],['Боронование, культивация, посев новой травосмеси',p=>ty(p)==='коренное'],['Суперфосфат вместе с посевом',p=>true]]],
+    ['Дальше','каждый сезон',[['Уход за молодым травостоем',p=>ty(p)==='коренное'],['Пастбищеоборот, не перегружать пастбище',p=>ty(p)==='поверхностное']]]];
   return `<div class="cal">${C.map(([h,s,it],i)=>`<div><h4><span class="stn">${i+1}</span>${h}</h4><div class="stw">${s}</div>${it.map(([l,f])=>[l,sel.filter(f).length]).filter(x=>x[1]).map(([l,c])=>`<div class="ci">${l}<span>${c} ${uch(c)}</span></div>`).join('')}</div>`).join('')}</div>`}
 function ulList(sel,open){const mx=Math.max(1,...sel.map(p=>Math.max(ulNow(p)||0,ulExp(p)||0)));
   return sel.map(p=>{const t=TK[p.ключ],k=p.ключ,nw=ulNow(p),ex=ulExp(p),bad=t.тип==='коренное';
     return `<div class="ulr"><div class="ulh"><span class="dot" style="background:${bad?'var(--bad)':'var(--ok)'}"></span><span class="nm">${esc(p.округ)} · ${esc(p.тс_код)}</span>
-      <span class="chip ${bad?'c-bad':'c-ok'}">${TKF[t.тип]}</span>
+      <span class="chip ${bad?'c-bad':'c-ok'}">${TKF[t.тип]}</span>${bad?'<span class="meta">или подсев</span>':''}
       <span class="ylb" title="Урожай сейчас и после улучшения"><i style="width:${(nw||0)/mx*100}%"></i><i class="e" style="width:${(ex||0)/mx*100}%"></i></span>
       <span class="yl">${nw!=null?fmt(nw,1):'–'} → ${ex!=null?fmt(ex,1):'–'} ц/га</span><span class="sp"></span>
       <button class="link" data-ur="${esc(k)}">${open===k?'Скрыть план ▴':'План работ ▾'}</button><button class="link" data-go="pt:${esc(k)}">На карте →</button></div>
