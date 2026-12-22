@@ -55,11 +55,12 @@ aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;
 .bgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
 .bcol{display:flex;flex-direction:column;gap:16px;min-width:0}
 .kpi .cmpv{color:var(--muted);font-size:11.5px;font-family:var(--f-mono)}
-.kpi.na b{color:var(--muted)}
+.kpi .cmpr{color:var(--ink);font-size:12.5px}
+.kpi .old{color:var(--warn)}
 .ptab{max-height:70vh;overflow:auto}
 .ptab td .tag{font-size:11px}
 #card .phempty{aspect-ratio:auto;min-height:84px}
-.kpis.bkp{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.kpis.bkp{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ptab td.wv{text-align:left}
 .ptab td.s2{color:var(--warn);font-weight:600}
 .ptab td.s3{color:var(--bad);font-weight:600}
@@ -470,12 +471,13 @@ path.ch{stroke:none}
         </select>
         <div class="legend" id="legend"></div>
       </div>
-      <div class="sec"><p class="hint">Ниже карты – сводка выезда, фото и заключения по выбранному объекту и таблица всех площадок.</p></div>
+      <div class="sec"><p class="hint">Ниже карты – сводка по району или выбранному округу, фото и заключения по выбранному объекту и таблица всех площадок.</p></div>
     </aside>
    </div>
    <div class="below" id="below">
     <div class="bw">
-      <div class="bh"><h2>Сводка выезда</h2><span class="tripb" id="b-trip"></span><span class="meta" id="b-per"></span></div>
+      <div class="bh"><h2 id="b-title">Сводка: весь район</h2><span class="tripb" id="b-trip"></span><span class="meta" id="b-per"></span><button type="button" class="link" id="b-home" data-act="home" hidden>← Весь район</button></div>
+      <p class="hint" id="b-hint" style="margin:-8px 0 0"></p>
       <div class="kpis bkp" id="kpis"></div>
       <div class="bgrid">
         <div class="cardp" id="card" aria-live="polite"></div>
@@ -649,7 +651,7 @@ $('#theme').onchange=paint;
 let selected=null, VIEW=['home'];
 function select(m){ if(selected){const e=selected.getElement&&selected.getElement(); e&&e.classList.remove('sel');}
   document.querySelectorAll('path.okr.sel').forEach(e=>e.classList.remove('sel'));
-  selected=m; if(m){const e=m.getElement&&m.getElement(); e&&e.classList.add('sel'); m.bringToFront&&m.bringToFront();} markRow(); }
+  selected=m; if(m){const e=m.getElement&&m.getElement(); e&&e.classList.add('sel'); m.bringToFront&&m.bringToFront();} syncBelow(); markRow(); }
 const back=`<div class="row" style="justify-content:space-between"><button class="link" data-act="home">← Обзор района</button><button class="link" data-act="map">Показать на карте ↑</button></div>`;
 // Короткая карточка «Выбрано» вверху правой панели
 const qv=(v,d,lab)=>`<div><b>${v==null||v===''?'–':typeof v==='number'?fmt(v,d):esc(v)}</b><span>${lab}</span></div>`;
@@ -987,31 +989,57 @@ function home(){
 }
 
 // ---------- Под картой: плитки сводки, итоги выезда, таблица площадок ----------
-const numsS=(tr,k)=>G.soil.features.map(f=>(f.properties.t[tr]||{})[k]).filter(x=>typeof x==='number');
-const avgS=k=>tr=>{const v=numsS(tr,k);return v.length?{v:v.reduce((a,b)=>a+b,0)/v.length,min:Math.min(...v),max:Math.max(...v),n:v.length}:null};
-const cntF=(feats,need,fn)=>tr=>{const fs=feats.filter(f=>has((f.properties.t[tr]||{})[need]));return fs.length?{v:fs.filter(f=>fn(P(f,tr))).length,n:fs.length}:null};
+// Плитки сводки: по району или по выбранному округу. Если показателя нет в выбранном выезде – берётся последний выезд, где он есть.
+const inO=(feats,o)=>o?feats.filter(f=>f.properties.округ===o):feats;
+const avgS=k=>(tr,o)=>{const v=inO(G.soil.features,o).map(f=>(f.properties.t[tr]||{})[k]).filter(x=>typeof x==='number');return v.length?{v:v.reduce((a,b)=>a+b,0)/v.length,min:Math.min(...v),max:Math.max(...v),n:v.length}:null};
+const cntF=(feats,need,fn)=>(tr,o)=>{const fs=inO(feats,o).filter(f=>has((f.properties.t[tr]||{})[need]));return fs.length?{v:fs.filter(f=>fn(P(f,tr))).length,n:fs.length}:null};
 const KPI=[
   {l:'Урожайность сухой массы, ср.',u:'ц/га',d:1,get:avgS('урож_сух_цга')},
   {l:'Протеин в фитомассе, ср.',u:'%',d:1,get:avgS('протеин_%')},
   {l:'Проективное покрытие, ср.',u:'%',d:0,get:avgS('покрытие_%')},
   {l:'Гумус (орг. вещество), ср.',u:'%',d:2,get:avgS('орг_вещество_%')},
   {l:'Пастбища: деградация II ступени и выше',cnt:'площадок',get:cntF(G.soil.features,'деградация',p=>/^II/.test(p.деградация))},
-  {l:'Вода благоприятная для поения',cnt:'проб',get:cntF(G.water.features,'оценка_воды',p=>p.оценка_воды==='Благоприятная')},
-  {l:'Вода: обнаружена E. coli',cnt:'проб',get:cntF(G.water.features,'E_coli',p=>p.E_coli>0)},
-  {l:'Вода: минерализация выше 1000 мг/л',cnt:'проб',get:cntF(G.water.features,'TDS_мг_л',p=>p.TDS_мг_л>1000)},
-  {l:'Металлы выше ПДК (питьевая вода)',cnt:'проб',get:tr=>{const m=MET[tr];if(!m)return null;const a=Object.values(m);return {v:a.filter(x=>x.over.length).length,n:a.length}}},
-  {l:'Молоко: пробы вне нормы',cnt:'проб',get:tr=>{const a=G.milk.filter(s=>s.trip===tr);return a.length?{v:a.filter(s=>s.vals.some(v=>v.ok===false)).length,n:a.length}:null}}];
+  {l:'Вода: минерализация выше 1000 мг/л',cnt:'проб',get:cntF(G.water.features,'TDS_мг_л',p=>p.TDS_мг_л>1000)}];
+// Округ выбранного объекта: сам округ, точка, село или проба молока; null – выбран весь район
+function viewOkr(){
+  const [k,a]=VIEW;
+  if(k==='okr') return a;
+  if(k==='soil'||k==='water'){const m=(k==='soil'?soilById:waterById)[a];return m?m.feature.properties.округ:null}
+  if(k==='vil') return Object.keys(OK).find(o=>OK[o].villages.some(v=>v.name===a))||null;
+  if(k==='milk'){const s=G.milk.find(x=>x.id===a);return s&&s.okr||null}
+  return null;
+}
 function renderKpis(){
-  const other=TRIPS.filter(t=>t!==TR);
+  const O=viewOkr(), other=TRIPS.filter(t=>t!==TR).reverse(), okrs=Object.keys(OK);
+  const val=(k,x)=>k.cnt?fmt0(x.v)+' из '+fmt0(x.n):fmt(x.v,k.d)+(k.u?' '+k.u:'');
   $('#kpis').innerHTML=KPI.map(k=>{
-    const c=k.get(TR), o=other.map(t=>[t,k.get(t)]).filter(x=>x[1]);
-    if(!c&&!o.length) return '';
-    const big=c?(k.cnt?`${fmt0(c.v)} <small style="font-size:13px">из ${fmt0(c.n)}</small>`:fmt(c.v,k.d)+(k.u?` <small style="font-size:13px">${k.u}</small>`:'')):'–';
-    const sub=c?(k.cnt?k.cnt:`разброс ${fmt(c.min,k.d)}–${fmt(c.max,k.d)}`):'в этом выезде не определялось';
-    const cmp=o.map(([t,x])=>`${esc(SHORT(t))}: ${k.cnt?fmt0(x.v)+' из '+fmt0(x.n):fmt(x.v,k.d)+(k.u?' '+k.u:'')}`).join(' · ');
-    return `<div class="kpi${c?'':' na'}"><span>${esc(k.l)}</span><b>${big}</b><small>${sub}</small>${cmp?`<span class="cmpv">${cmp}</span>`:''}</div>`}).join('');
+    const t=[TR,...other].find(x=>k.get(x,O)); if(!t) return '';
+    const c=k.get(t,O), lines=[];
+    const big=k.cnt?`${fmt0(c.v)} <small style="font-size:13px">из ${fmt0(c.n)} ${k.cnt}</small>`:fmt(c.v,k.d)+(k.u?` <small style="font-size:13px">${k.u}</small>`:'');
+    if(O){
+      let place='';
+      if(!k.cnt){const all=okrs.map(o=>k.get(t,o)).filter(Boolean);place=` · ${all.filter(x=>x.v>c.v+1e-9).length+1}-е место из ${all.length}`}
+      lines.push(`<span class="cmpr">Район: ${val(k,k.get(t))}${place}</span>`);
+    }
+    if(!k.cnt) lines.push(`<small>разброс ${fmt(c.min,k.d)}–${fmt(c.max,k.d)}${O?` по ${c.n} точкам`:''}</small>`);
+    if(t!==TR) lines.push(`<span class="cmpv old">данные за ${esc(SHORT(t).toLowerCase())}</span>`);
+    else other.forEach(x=>{const y=k.get(x,O);if(y)lines.push(`<span class="cmpv">${esc(SHORT(x))}: ${val(k,y)}</span>`)});
+    return `<div class="kpi"><span>${esc(k.l)}</span><b>${big}</b>${lines.join('')}</div>`}).join('');
   const trip=G.trips.find(t=>t.id===TR);
+  $('#b-title').textContent=O?`Сводка: ${O} округ`:'Сводка: весь район';
+  $('#b-home').hidden=!O;
+  $('#b-hint').textContent=O?'Среднее по 4 точкам округа, поэтому одна площадка может заметно его сдвинуть. Место считается от самого высокого значения среди 11 округов.':'Нажмите на сельский округ на карте – сводка покажет его показатели и сравнение с районом.';
   $('#b-trip').textContent=TR; $('#b-per').textContent=trip&&trip.период?trip.период:'';
+}
+// Сводка и таблица площадок следуют за выбором на карте
+let ptAuto=false;
+function syncBelow(){
+  renderKpis();
+  const sel=$('#pt-okr'), O=viewOkr();
+  if(VIEW[0]==='okr') ptAuto=true;
+  else if(!ptAuto) return;
+  if(!O) ptAuto=false;
+  if(sel.value!==(O||'')){sel.value=O||'';renderTable()}
 }
 function renderStats(){
   const nW=G.water.features.filter(f=>P(f).оценка_воды).length, nD=G.soil.features.filter(f=>P(f).деградация).length;
@@ -1032,7 +1060,7 @@ function renderStats(){
     <p class="hint">Жир, белок, СОМО – %, соматические клетки – тыс./мл; красным – ниже нормы. Точное место отбора в отчёте не указано, точки стоят в центрах сёл.</p>`);}
   const metHtml=MET[TR]?(()=>{const ms=Object.values(MET[TR]);const cnt={};ms.forEach(m=>m.over.forEach(e=>cnt[e]=(cnt[e]||0)+1));const nm=e=>((ms[0].els.find(x=>x.e===e)||{}).name||e).toLowerCase();
     return card(`Тяжёлые металлы в воде: ${ms.length} проб`,`<p class="take">Выше ПДК для питьевой воды: ${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([e,n])=>`${nm(e)} – ${n}`).join(', ')} ${Object.keys(cnt).length?'пробы':''}. Свинец, кадмий, мышьяк, хром и никель во всех пробах ниже предела обнаружения.</p><p class="hint">Раскраска «Металлы: превышение ПДК» – в списке тематической раскраски точек справа от карты.</p>`)})():'';
-  $('#stats').innerHTML=
+  $('#stats').innerHTML='<span class="eyebrow">По всему району</span>'+
     card('Приоритет мероприятий по округам',`<table class="kv"><tbody>${order.filter(g=>byP[g]).map(g=>`<tr><td style="width:38%"><span class="chip ${PRIC[g]}">${g}</span></td><td class="n" style="white-space:normal;text-align:right;color:var(--ink)">${byP[g].sort().map(o=>`<button class="link" data-o="${esc(o)}">${esc(o)}</button>`).join(', ')}</td></tr>`).join('')}</tbody></table><p class="hint">Приоритеты составлены по данным выезда «${esc(I.base)}».</p>`)
     +(nW?card(`Вода: пригодность для поения, ${nW} проб`,`<div class="bars">${wc.map(x=>bar(x[0],x[1],x[2],nW)).join('')}</div><p class="hint">Колиформы в ${coli} пробах из ${nW}, E. coli – в ${ecoli}, минерализация выше 1000 мг/л – в ${salty}.${calc?' Оценка рассчитана по критериям табл. 16 отчёта, мутность в этом выезде не измерялась.':''}</p>`):'')
     +(nD?card(`Пастбища: степень деградации, ${nD} площадки`,`<div class="bars">${dg.map(x=>bar(x[0],x[1],x[2],nD)).join('')}</div>`):card('Пастбища',`<p class="hint">Степень деградации и проективное покрытие в этом выезде не определялись. Есть урожайность, видовой состав и питательность фитомассы.</p>`))
@@ -1043,7 +1071,7 @@ function renderStats(){
 const PT_S=[['humus','Гумус, %',2],['pH','pH',1],['N','N, мг/кг',0],['P','P₂O₅, мг/кг',1],['K','K₂O, мг/кг',0],['dens','Плотн. 0–10, г/см³',2],['yield','Урож. сух., ц/га',1],['cover','Покрытие, %',0],['protein','Протеин, %',1]];
 const PT_M=[['бактерии_млн','Бактерии, млн КОЕ/г',2],['плесень_тыс','Плесень травостоя, тыс. КОЕ/г',2]];
 const PT_W=[['TDS_мг_л','TDS, мг/л',0],['E_coli','E. coli',0],['колиформы','Колиформы',0]];
-(function(){const sel=$('#pt-okr');sel.innerHTML+=Object.keys(OK).sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option>${esc(n)}</option>`).join('');sel.onchange=renderTable})();
+(function(){const sel=$('#pt-okr');sel.innerHTML+=Object.keys(OK).sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option>${esc(n)}</option>`).join('');sel.onchange=()=>{ptAuto=false;renderTable()}})();
 function renderTable(){
   const pts=IT().points, fo=$('#pt-okr').value;
   const sc=PT_S.filter(([k])=>Object.values(pts).some(x=>x.vals&&x.vals[k]!=null));
@@ -1064,7 +1092,7 @@ function renderTable(){
   const head=['Округ','ТС','Село',...sc.map(x=>x[1]),...(hasDeg?['Деградация']:[]),...mc.map(x=>x[1]),...(Object.keys(TK).length?['Улучшение']:[]),'Вода: оценка',...wc.map(x=>x[1])];
   const cur=(VIEW[0]==='soil'||VIEW[0]==='water')?VIEW[1]:null;
   $('#pttable').innerHTML=`<div class="tw ptab"><table class="dt sortable"><thead><tr>${head.map((h,i)=>`<th class="sort" data-i="${i}"${i<3||h==='Вода: оценка'?' style="text-align:left"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click${r.k===cur?' on':''}" data-pt="${esc(r.k)}">${r.cells.map(([h,v,cl],i)=>`<td class="${i<3?'txt':''}${cl||''}" data-s="${escA(v??'')}">${h}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  $('#pt-meta').textContent=`${TR} · ${rows.length} ${rows.length===4?'площадки':'площадок'}`;
+  $('#pt-meta').textContent=`${TR} · ${rows.length} ${rows.length%10===4?'площадки':'площадок'}`;
   bindSort($('#pttable'));
 }
 function bindSort(el){
