@@ -7,11 +7,12 @@
   3) Берёт шаблон  шаблон/index_шаблон.html  и вставляет в него все данные:
      точки, округа, оценки (build/оценка.json), фото (build/фото.json), подписи соседей,
      данные о районе и металлы (build/район.json, шаг 5).
-  4) Пишет docs/index.html – это и есть сайт. GitHub Pages публикует папку docs.
+  4) Пишет docs/index.html – это и есть сайт. После Push папка docs уходит на https://jaiylym.kz
+     (скрипты/выгрузка_на_хостинг.py).
 
 Внешний вид сайта (цвета, тексты кнопок, раскладка) правится в шаблоне, а не здесь.
 """
-import json, re
+import json, re, shutil
 import numpy as np
 import pandas as pd
 import geopandas as gpd
@@ -132,7 +133,8 @@ html = html.replace('<!--КОНТАКТЫ-->', контакты)
 html = html.replace('/*LEAFLET_CSS*/', css).replace(
     '/*ДАННЫЕ*/', 'window.GIS=' + json.dumps(данные, ensure_ascii=False, separators=(',', ':'), default=чисто) + ';')
 САЙТ.mkdir(exist_ok=True)
-# Для GitHub Pages нужен полноценный HTML-документ
+shutil.copyfile(ШАБЛОН / КАРТОЧКА, САЙТ / КАРТОЧКА)
+# Нужен полноценный HTML-документ
 if not html.lstrip().lower().startswith('<!doctype'):
     html = ('<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
@@ -141,6 +143,11 @@ if not html.lstrip().lower().startswith('<!doctype'):
             '<meta property="og:type" content="website">\n<meta property="og:locale" content="ru_RU">\n'
             f'<meta property="og:title" content="{НАЗВАНИЕ_САЙТА}">\n'
             f'<meta property="og:description" content="{ОПИСАНИЕ_САЙТА}">\n'
+            f'<meta property="og:url" content="{АДРЕС_САЙТА}">\n'
+            f'<meta property="og:image" content="{АДРЕС_САЙТА}{КАРТОЧКА}">\n'
+            '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
+            f'<link rel="canonical" href="{АДРЕС_САЙТА}">\n'
             '</head>\n<body>\n' + html + '\n</body>\n</html>\n')
 (САЙТ / 'index.html').write_text(html, encoding='utf-8')
 (САЙТ / '.nojekyll').write_text('')   # GitHub Pages: отдавать файлы как есть
