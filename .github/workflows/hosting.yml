@@ -1,0 +1,26 @@
+# Обновление https://jaiylym.kz: каждый Push в ветку v3-nagruzka отправляет папку docs на хостинг.
+# Другие ветки на jaiylym.kz не попадают. Пароль – в секрете FTP_PASSWORD (Settings → Secrets and variables → Actions).
+name: Обновление jaiylym.kz
+
+on:
+  push:
+    branches: [v3-nagruzka]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosting
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Отправить изменения на хостинг
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          PYTHONUNBUFFERED: '1'
+        run: python3 скрипты/выгрузка_на_хостинг.py
