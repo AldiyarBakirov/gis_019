@@ -1,4 +1,6 @@
-# Публикация сайта: ветка main -> основной адрес, любая другая ветка -> адрес/<имя ветки>/
+# Сам сайт теперь на https://jaiylym.kz (его обновляет hosting.yml в ветке v3-nagruzka).
+# Здесь, на github.io: старые ссылки ведут на jaiylym.kz, а новые пробные ветки
+# по-прежнему открываются для просмотра по адресу <сайт на github.io>/<имя ветки>/
 # Список всех вариантов: адрес/variants.html
 # Файл служебный, менять не нужно.
 name: Публикация сайта
@@ -43,10 +45,26 @@ jobs:
               return subprocess.run(['git', *a], check=True, capture_output=True).stdout
           site = pathlib.Path('_site'); site.mkdir()
           refs = git('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin').decode().split()
+          # Ветки, ссылки на которые уже расходились: вместо старой версии – переход на новый адрес
+          ПЕРЕЕХАЛИ = {'main', 'august', 'pravki-moloko-i-plan', 'v3-november', 'v3-nagruzka'}
+          НОВЫЙ = 'https://jaiylym.kz/'
+          ПЕРЕХОД = f'''<!doctype html><html lang="ru"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1"><title>Сайт переехал на jaiylym.kz</title>
+          <link rel="canonical" href="{НОВЫЙ}"><meta http-equiv="refresh" content="1; url={НОВЫЙ}">
+          <script>location.replace('{НОВЫЙ}' + location.hash)</script></head>
+          <body style="font-family:system-ui,sans-serif;margin:40px 16px;text-align:center">
+          <p>Сайт переехал: <a href="{НОВЫЙ}">jaiylym.kz</a></p></body></html>'''
+          (site / 'index.html').write_text(ПЕРЕХОД, encoding='utf-8')
+          (site / '404.html').write_text(ПЕРЕХОД, encoding='utf-8')
           rows = []
           for ref in refs:
               if ref == 'HEAD':
                   continue
+              if ref in ПЕРЕЕХАЛИ:
+                  if ref != 'main':
+                      (site / ref).mkdir(parents=True, exist_ok=True)
+                      (site / ref / 'index.html').write_text(ПЕРЕХОД, encoding='utf-8')
+                  print('переход на jaiylym.kz:', ref); continue
               rev = 'origin/' + ref
               if subprocess.run(['git', 'cat-file', '-e', rev + ':docs/index.html'], capture_output=True).returncode:
                   print('пропуск (нет docs/index.html):', ref); continue
